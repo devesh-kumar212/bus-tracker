@@ -46,7 +46,7 @@ app.get('/health', (req, res) => {
 const initTrackingSocket = require('./sockets/tracking');
 initTrackingSocket(io);
 
-// Initialize DB and start server
+// Initialize DB and start server (only when run directly, not when imported by Vercel serverless)
 async function startServer() {
   try {
     await initDb();
@@ -62,4 +62,8 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+module.exports = { app, server, io, initDb };

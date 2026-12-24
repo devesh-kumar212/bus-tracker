@@ -1,7 +1,21 @@
 import { io } from 'socket.io-client';
 import { supabase } from './supabaseClient';
 
-const API_HOST = typeof window !== 'undefined' ? `${window.location.protocol}//${window.location.hostname}:5000` : 'http://localhost:5000';
+const getApiHost = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL.replace(/\/$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol } = window.location;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `${protocol}//${hostname}:5000`;
+    }
+    return '';
+  }
+  return 'http://localhost:5000';
+};
+
+export const API_HOST = getApiHost();
 const API_BASE = `${API_HOST}/api`;
 
 // Store/retrieve auth token and user

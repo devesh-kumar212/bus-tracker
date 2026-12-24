@@ -1,9 +1,5 @@
 import { supabase } from './supabaseClient';
-import { setAuthToken, setAuthUser, logout as clearLocalAuth } from './api';
-
-const API_HOST = typeof window !== 'undefined' 
-  ? `${window.location.protocol}//${window.location.hostname}:5000` 
-  : 'http://localhost:5000';
+import { API_HOST, setAuthToken, setAuthUser, logout as clearLocalAuth } from './api';
 
 /**
  * Send 6-digit OTP code to email via backend Gmail service

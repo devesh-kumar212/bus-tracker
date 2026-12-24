@@ -107,7 +107,7 @@ export async function registerDriverInFirebase({ name, email, password, route, b
 
   // Sync to Express backend API as secondary backing store
   try {
-    await fetch(`${window.location.protocol}//${window.location.hostname}:5000/api/auth/driver-signup`, {
+    await fetch(`${(import.meta.env.VITE_API_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? `${window.location.protocol}//${window.location.hostname}:5000` : '')).replace(/\/$/, '')}/api/auth/driver-signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, username: email, password, route, busNumber })

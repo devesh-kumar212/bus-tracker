@@ -178,7 +178,7 @@ export default function AdminPortal() {
     setLoggingIn(true);
     setAuthError(null);
     try {
-      const response = await fetch(`${window.location.protocol}//${window.location.hostname}:5000/api/auth/login`, {
+      const response = await fetch(`${(import.meta.env.VITE_API_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? `${window.location.protocol}//${window.location.hostname}:5000` : '')).replace(/\/$/, '')}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username, password })

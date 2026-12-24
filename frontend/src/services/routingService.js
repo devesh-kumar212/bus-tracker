@@ -1,6 +1,4 @@
-const API_HOST = typeof window !== 'undefined'
-  ? `${window.location.protocol}//${window.location.hostname}:5000`
-  : 'http://localhost:5000';
+import { API_HOST } from './api';
 
 // Client-side in-memory route cache: key -> { polyline, distanceKm, durationMin, routeName }
 const clientRouteCache = new Map();
