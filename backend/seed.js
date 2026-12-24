@@ -23,12 +23,12 @@ async function seed() {
 
   // 1. Create Users
   const salt = await bcrypt.genSalt(10);
-  const adminPassword = await bcrypt.hash('9461616418', salt);
+  const adminPassword = await bcrypt.hash('12345678', salt);
   const driverPassword = await bcrypt.hash('driver123', salt);
 
   const adminId = (await db.run(
     'INSERT INTO users (name, username, password, role) VALUES (?, ?, ?, ?)',
-    ['Chandan Panchal', 'chandanpanchal817@gmail.com', adminPassword, 'admin']
+    ['Nikhil Nayak', 'nikhilnayak96024@gmail.com', adminPassword, 'admin']
   )).lastID;
 
   const driver1Id = (await db.run(

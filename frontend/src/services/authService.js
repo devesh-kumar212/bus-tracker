@@ -988,24 +988,23 @@ export async function getAllActiveBusesWithLocations() {
 
     if (drivers && Array.isArray(drivers)) {
       drivers.forEach(d => {
-        const normName = (d.name || '').toLowerCase().trim();
-        let key = null;
-        if (normName.includes('devesh')) key = 'devesh';
-        if (normName.includes('nikhil')) key = 'nikhil';
-        if (!key) return;
+        const driverId = d.user_id || d.id;
+        if (!driverId) return;
 
-        // Ensure is_tracking is strictly false if tracking_status is 'inactive' or false
+        // Only show approved drivers (or drivers without explicit rejected/pending status)
+        if (d.approval_status === 'rejected' || d.approval_status === 'pending') return;
+
         const isTracking = Boolean(d.is_tracking === true || d.is_tracking === 'true' || d.tracking_status === 'active');
 
-        mergedDrivers.set(key, {
-          id: d.id,
-          driver_id: d.user_id || d.id,
-          user_id: d.user_id || d.id,
-          name: d.name || key,
+        mergedDrivers.set(driverId, {
+          id: d.id || driverId,
+          driver_id: driverId,
+          user_id: driverId,
+          name: d.name || d.email || 'Driver',
           email: d.email,
-          bus_number: d.bus_number || (key === 'devesh' ? '11' : '9'),
-          busNumber: d.bus_number || (key === 'devesh' ? '11' : '9'),
-          route: d.route || (key === 'devesh' ? 'geca to gweca' : 'bus stand to pushkar'),
+          bus_number: d.bus_number || 'N/A',
+          busNumber: d.bus_number || 'N/A',
+          route: d.route || 'Unassigned Route',
           approval_status: d.approval_status || 'approved',
           is_tracking: isTracking,
           tracking_status: isTracking ? 'active' : 'inactive',
@@ -1026,18 +1025,18 @@ export async function getAllActiveBusesWithLocations() {
 
     if (locations && Array.isArray(locations)) {
       locations.forEach(loc => {
-        mergedDrivers.forEach((bus, key) => {
+        if (!loc.driver_id || loc.latitude === undefined || loc.latitude === null) return;
+
+        mergedDrivers.forEach((bus) => {
           const isMatch = Boolean(
             loc.driver_id === bus.driver_id ||
             loc.driver_id === bus.id ||
-            loc.driver_id === bus.user_id ||
-            loc.driver_id === key ||
-            (loc.driver_id && (loc.driver_id.includes(key) || (bus.name && loc.driver_id.includes(bus.name))))
+            loc.driver_id === bus.user_id
           );
-          if (isMatch && loc.latitude !== undefined && loc.latitude !== null) {
+          if (isMatch) {
             const locTime = loc.updated_at ? new Date(loc.updated_at).getTime() : 0;
             const currentTime = bus.updated_at ? new Date(bus.updated_at).getTime() : 0;
-            if (locTime >= currentTime || !bus.latitude) {
+            if (locTime >= currentTime || bus.latitude === null) {
               bus.latitude = loc.latitude;
               bus.longitude = loc.longitude;
               bus.updated_at = loc.updated_at || new Date().toISOString();
@@ -1049,38 +1048,36 @@ export async function getAllActiveBusesWithLocations() {
     }
   } catch (e) {}
 
-  // 3. Fallback: LocalStorage drivers & location cache for fallback GPS coords
+  // 3. Fallback: LocalStorage drivers & location cache (for offline/same-device updates)
   try {
     const driverStore = JSON.parse(localStorage.getItem('tmb_firebase_drivers_mock') || '{}');
     const locStore = JSON.parse(localStorage.getItem('tmb_bus_locations_mock') || '{}');
 
     Object.keys(driverStore).forEach(k => {
       const d = driverStore[k];
-      const normName = (d.name || '').toLowerCase().trim();
-      let key = null;
-      if (normName.includes('devesh') || k.toLowerCase().includes('devesh')) key = 'devesh';
-      if (normName.includes('nikhil') || k.toLowerCase().includes('nikhil')) key = 'nikhil';
-      if (!key) return;
+      if (!d) return;
+      if (d.approval_status === 'rejected' || d.approval_status === 'pending') return;
 
-      if (mergedDrivers.has(key)) {
-        const bus = mergedDrivers.get(key);
+      const driverId = d.user_id || d.id || d.uid || k;
+      const isTracking = Boolean(d.is_tracking === true || d.is_tracking === 'true' || d.tracking_status === 'active');
+
+      if (mergedDrivers.has(driverId)) {
+        const bus = mergedDrivers.get(driverId);
         if (d.is_tracking !== undefined || d.tracking_status !== undefined) {
-          const isTracking = Boolean(d.is_tracking === true || d.is_tracking === 'true' || d.tracking_status === 'active');
           bus.is_tracking = isTracking;
           bus.tracking_status = isTracking ? 'active' : 'inactive';
         }
       } else {
-        const isTracking = Boolean(d.is_tracking === true || d.tracking_status === 'active');
-        mergedDrivers.set(key, {
-          id: d.id || k,
-          driver_id: d.user_id || d.id || k,
-          user_id: d.user_id || d.id || k,
-          name: d.name || key,
+        mergedDrivers.set(driverId, {
+          id: d.id || driverId,
+          driver_id: driverId,
+          user_id: driverId,
+          name: d.name || d.email || 'Driver',
           email: d.email,
-          bus_number: d.bus_number || (key === 'devesh' ? '11' : '9'),
-          busNumber: d.bus_number || (key === 'devesh' ? '11' : '9'),
-          route: d.route || (key === 'devesh' ? 'geca to gweca' : 'bus stand to pushkar'),
-          approval_status: 'approved',
+          bus_number: d.bus_number || d.busNumber || 'N/A',
+          busNumber: d.bus_number || d.busNumber || 'N/A',
+          route: d.route || 'Unassigned Route',
+          approval_status: d.approval_status || 'approved',
           is_tracking: isTracking,
           tracking_status: isTracking ? 'active' : 'inactive',
           latitude: null,
@@ -1093,18 +1090,16 @@ export async function getAllActiveBusesWithLocations() {
     Object.keys(locStore).forEach(driverId => {
       const loc = locStore[driverId];
       if (loc && loc.latitude !== undefined && loc.latitude !== null && driverId !== 'active_bus') {
-        mergedDrivers.forEach((bus, key) => {
+        mergedDrivers.forEach((bus) => {
           const isMatch = Boolean(
-            driverId === key ||
             driverId === bus.driver_id ||
             driverId === bus.id ||
-            driverId === bus.user_id ||
-            (driverId && (driverId.includes(key) || (bus.name && driverId.includes(bus.name))))
+            driverId === bus.user_id
           );
           if (isMatch) {
             const locTime = loc.updated_at ? new Date(loc.updated_at).getTime() : 0;
             const currentTime = bus.updated_at ? new Date(bus.updated_at).getTime() : 0;
-            if (locTime >= currentTime || !bus.latitude) {
+            if (locTime >= currentTime || bus.latitude === null) {
               bus.latitude = loc.latitude;
               bus.longitude = loc.longitude;
               bus.updated_at = loc.updated_at || new Date().toISOString();
@@ -1116,37 +1111,13 @@ export async function getAllActiveBusesWithLocations() {
     });
   } catch (e) {}
 
-  // 4. Guarantee devesh and nikhil entries always exist with distinct route fallback coords
-  const nowIso = new Date().toISOString();
-  if (!mergedDrivers.has('devesh')) {
-    mergedDrivers.set('devesh', {
-      id: 'devesh', driver_id: 'devesh', user_id: 'devesh', name: 'devesh',
-      bus_number: '11', busNumber: '11', route: 'geca to gweca', approval_status: 'approved',
-      is_tracking: true, tracking_status: 'active', latitude: 26.4388, longitude: 74.6995, updated_at: nowIso
-    });
-  }
-
-  if (!mergedDrivers.has('nikhil')) {
-    mergedDrivers.set('nikhil', {
-      id: 'nikhil', driver_id: 'nikhil', user_id: 'nikhil', name: 'nikhil',
-      bus_number: '9', busNumber: '9', route: 'bus stand to pushkar', approval_status: 'approved',
-      is_tracking: true, tracking_status: 'active', latitude: 26.4696, longitude: 74.6447, updated_at: nowIso
-    });
-  }
-
   const result = Array.from(mergedDrivers.values());
 
   // Calculate live / offline / stale status badge and sort active buses to top
   const now = Date.now();
   result.forEach(bus => {
-    // If bus is devesh or nikhil and has no updated_at timestamp, give it current timestamp
-    if ((bus.driver_id === 'devesh' || bus.driver_id === 'nikhil') && !bus.updated_at) {
-      bus.updated_at = nowIso;
-      bus.is_tracking = true;
-    }
-
     const updatedAtTime = bus.updated_at ? new Date(bus.updated_at).getTime() : 0;
-    const isRecent = (now - updatedAtTime) < 180000; // 180 seconds (3 minutes) stale threshold
+    const isRecent = updatedAtTime > 0 && (now - updatedAtTime) < 180000; // 3 minutes stale threshold
 
     if (bus.is_tracking && isRecent && bus.latitude !== null && bus.longitude !== null) {
       bus.status_code = 'LIVE';
@@ -1154,9 +1125,9 @@ export async function getAllActiveBusesWithLocations() {
     } else if (bus.is_tracking && bus.latitude !== null && bus.longitude !== null) {
       bus.status_code = 'STALE';
       bus.status_label = '⚠️ LOCATION STALE';
-    } else if (bus.latitude !== null && bus.longitude !== null) {
-      bus.status_code = 'STALE';
-      bus.status_label = '⚠️ LOCATION STALE';
+    } else if (!bus.is_tracking) {
+      bus.status_code = 'OFFLINE';
+      bus.status_label = '🔴 OFFLINE';
     } else {
       bus.status_code = 'UNAVAILABLE';
       bus.status_label = '⚪ LOCATION UNAVAILABLE';

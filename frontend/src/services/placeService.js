@@ -87,8 +87,9 @@ function getCategoryFromOsmType(osmClass, osmType, displayName) {
  */
 export const ROUTE_POIS = {
   'geca to gweca': [
-    { id: 'poi_geca', name: 'Govt Engineering College Ajmer (GECA)', category: 'college', latitude: 26.4388, longitude: 74.6995, icon: '🏫' },
+    { id: 'poi_geca', name: 'Govt Engineering College Ajmer (GECA)', category: 'college', latitude: 26.4508, longitude: 74.7038, icon: '🏫' },
     { id: 'poi_gweca', name: 'Govt Women Engineering College (GWECA)', category: 'college', latitude: 26.3985, longitude: 74.6390, icon: '🏫' },
+    { id: 'poi_ajmer_busstand', name: 'Ajmer Central Bus Stand', category: 'stop', latitude: 26.4696, longitude: 74.6447, icon: '🚌' },
     { id: 'poi_hospital_1', name: 'Jawaharlal Nehru Hospital Ajmer', category: 'hospital', latitude: 26.4635, longitude: 74.6375, icon: '🏥' },
     { id: 'poi_station_1', name: 'Ajmer Junction Railway Station', category: 'station', latitude: 26.4520, longitude: 74.6360, icon: '🚉' },
     { id: 'poi_market_1', name: 'Sedariya Highway Market', category: 'market', latitude: 26.4180, longitude: 74.6680, icon: '🏪' }

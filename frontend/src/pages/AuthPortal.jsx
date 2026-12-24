@@ -33,7 +33,7 @@ export default function AuthPortal() {
           role: 'driver',
           title: 'Driver Console',
           emoji: '🚍',
-          accent: 'from-emerald-500 to-teal-600',
+          accent: 'from-indigo-500 to-cyan-500',
           desc: 'Sign in with your Email & Password to start route shifts.'
         };
       case '/passenger-login':
@@ -41,7 +41,7 @@ export default function AuthPortal() {
           role: 'passenger',
           title: 'Passenger Portal',
           emoji: '🧑‍💻',
-          accent: 'from-teal-400 to-cyan-500',
+          accent: 'from-cyan-400 to-indigo-600',
           desc: 'Sign up with Email OTP or log in with password to track city buses in real-time.'
         };
       case '/admin-login':
@@ -49,7 +49,7 @@ export default function AuthPortal() {
           role: 'admin',
           title: 'Admin Operations',
           emoji: '🛠️',
-          accent: 'from-cyan-500 to-blue-600',
+          accent: 'from-indigo-600 to-blue-600',
           desc: 'Access transit management logs, fleet configuration, and complaint systems.'
         };
       default:
@@ -57,7 +57,7 @@ export default function AuthPortal() {
           role: 'passenger',
           title: 'Commuter Portal',
           emoji: '🚌',
-          accent: 'from-emerald-500 to-teal-500',
+          accent: 'from-indigo-500 to-cyan-500',
           desc: 'Access your Bus Tracker workspace.'
         };
     }

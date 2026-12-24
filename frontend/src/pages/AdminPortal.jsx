@@ -439,7 +439,7 @@ export default function AdminPortal() {
                 className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-xl px-4 py-3 text-xs text-white"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. chandanpanchal817@gmail.com"
+                placeholder="e.g. nikhilnayak96024@gmail.com"
               />
             </div>
 
@@ -478,28 +478,28 @@ export default function AdminPortal() {
     <div className="flex flex-col h-screen bg-slate-950 text-gray-100 overflow-hidden font-sans">
       
       {/* Top navbar */}
-      <header className="flex justify-between items-center bg-slate-900 border-b border-slate-800 px-6 py-4 z-10 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow shadow-indigo-900/40">
+      <header className="flex justify-between items-center gap-2 bg-slate-900 border-b border-slate-800 px-3 sm:px-6 py-3 sm:py-4 z-10 shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow shadow-indigo-900/40">
             🛡️
           </div>
-          <div>
-            <h1 className="text-md font-bold text-white flex items-center gap-2">
-              TrackMyBus Admin Dashboard
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
-                Staff: {user.name}
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-bold text-white flex flex-wrap items-center gap-1.5 sm:gap-2 truncate">
+              <span className="truncate">TrackMyBus Admin</span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 shrink-0">
+                {user.name}
               </span>
             </h1>
-            <p className="text-xs text-slate-500 font-medium">Global Transit Management Workspace</p>
+            <p className="hidden sm:block text-xs text-slate-500 font-medium">Global Transit Management Workspace</p>
           </div>
         </div>
 
         <button
           onClick={handleLogout}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 hover:border-slate-650 rounded-lg text-slate-400 hover:text-white transition-all"
+          className="shrink-0 flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 hover:border-slate-650 rounded-lg text-slate-400 hover:text-white transition-all"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>Exit Panel</span>
+          <span className="hidden sm:inline">Exit Panel</span>
         </button>
       </header>
 
@@ -577,7 +577,7 @@ export default function AdminPortal() {
         </aside>
 
         {/* Right Content Panel */}
-        <main className="flex-grow h-full bg-slate-950 overflow-y-auto flex flex-col p-6">
+        <main className="flex-grow h-full bg-slate-950 overflow-y-auto flex flex-col p-3 sm:p-6">
           
           {loading && (
             <div className="absolute top-4 right-4 z-30 bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-light text-slate-400">
@@ -587,10 +587,10 @@ export default function AdminPortal() {
 
           {/* ==================== MONITOR TAB CANVAS ==================== */}
           {activeTab === 'monitor' && (
-            <div className="flex-grow flex flex-col md:flex-row gap-6 h-full overflow-hidden min-h-[450px]">
+            <div className="flex-grow flex flex-col lg:flex-row gap-4 sm:gap-6 h-full overflow-y-auto lg:overflow-hidden min-h-[450px]">
               
               {/* Active bus listing sidebar */}
-              <div className="w-full md:w-[300px] flex flex-col gap-4 shrink-0 overflow-y-auto h-full pr-1">
+              <div className="w-full lg:w-[300px] flex flex-col gap-3 sm:gap-4 shrink-0 overflow-y-auto max-h-[260px] lg:max-h-none lg:h-full pr-1">
                 <div>
                   <h2 className="text-lg font-bold text-white">Live Fleet Status</h2>
                   <p className="text-xs text-slate-400 mt-1">Real-time GPS coordinates reported by drivers</p>

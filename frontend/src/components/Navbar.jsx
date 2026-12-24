@@ -33,7 +33,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[#080c14]/80 backdrop-blur-xl border-b border-emerald-900/20">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-[#030712]/80 backdrop-blur-xl border-b border-indigo-900/30">
       <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
         
         {/* Logo */}
@@ -41,14 +41,14 @@ export default function Navbar() {
           onClick={() => navigate('/')}
           className="flex items-center gap-3 cursor-pointer group"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 via-teal-500 to-emerald-600 flex items-center justify-center text-zinc-950 shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform duration-200 font-bold">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 group-hover:scale-105 transition-transform duration-200 font-bold">
             <Bus className="w-5 h-5 stroke-[2.5]" />
           </div>
           <div className="flex flex-col">
-            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-200 to-teal-300 bg-clip-text text-transparent">
+            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-white via-indigo-200 to-cyan-300 bg-clip-text text-transparent">
               Bus Tracker
             </span>
-            <span className="text-[9px] uppercase tracking-widest font-semibold text-emerald-400/80 -mt-1">
+            <span className="text-[9px] uppercase tracking-widest font-semibold text-cyan-400/90 -mt-1">
               Live Fleet Telemetry
             </span>
           </div>
@@ -60,14 +60,14 @@ export default function Navbar() {
             <button
               key={item.name}
               onClick={() => handleNavClick(item.id)}
-              className="text-sm font-medium text-zinc-400 hover:text-emerald-300 transition-colors duration-200 cursor-pointer"
+              className="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors duration-200 cursor-pointer"
             >
               {item.name}
             </button>
           ))}
           <button
             onClick={() => handleNavClick('#login-selection')}
-            className="group flex items-center gap-2 text-xs font-semibold px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 rounded-xl transition-all duration-200 shadow-md shadow-emerald-500/20 hover:shadow-emerald-500/35 hover:-translate-y-0.5 cursor-pointer"
+            className="group flex items-center gap-2 text-xs font-semibold px-4 py-2 bg-gradient-to-r from-indigo-500 via-indigo-600 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white rounded-xl transition-all duration-200 shadow-md shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5 cursor-pointer"
           >
             <span>Get Started</span>
             <Sparkles className="w-3.5 h-3.5" />
@@ -77,7 +77,7 @@ export default function Navbar() {
         {/* Mobile Toggle Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden p-2 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          className="md:hidden p-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
         >
           {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -86,19 +86,19 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {isOpen && (
-        <div className="md:hidden border-t border-emerald-900/30 bg-[#080c14] px-6 py-4 space-y-4 shadow-2xl">
+        <div className="md:hidden border-t border-indigo-900/30 bg-[#030712] px-6 py-4 space-y-4 shadow-2xl">
           {navItems.map((item) => (
             <button
               key={item.name}
               onClick={() => handleNavClick(item.id)}
-              className="block w-full text-left text-sm font-medium text-zinc-300 hover:text-emerald-400 py-2"
+              className="block w-full text-left text-sm font-medium text-slate-300 hover:text-cyan-400 py-2"
             >
               {item.name}
             </button>
           ))}
           <button
             onClick={() => handleNavClick('#login-selection')}
-            className="block w-full text-center text-xs font-bold py-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-zinc-950 rounded-xl"
+            className="block w-full text-center text-xs font-bold py-3 bg-gradient-to-r from-indigo-500 to-cyan-500 text-white rounded-xl"
           >
             Get Started
           </button>
@@ -107,4 +107,5 @@ export default function Navbar() {
     </header>
   );
 }
+
 

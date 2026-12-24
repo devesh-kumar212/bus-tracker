@@ -795,10 +795,10 @@ export default function PassengerDashboard() {
 
       <Navbar />
 
-      <main className="flex-grow flex flex-col pt-24 pb-8 px-4 sm:px-6 z-10 w-full max-w-7xl mx-auto">
+      <main className="flex-grow flex flex-col pt-20 sm:pt-24 pb-6 sm:pb-8 px-3 sm:px-6 z-10 w-full max-w-7xl mx-auto">
         
         {/* Top Public Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-5 shadow-2xl relative overflow-hidden">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 sm:mb-6 bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-4 sm:p-5 shadow-2xl relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500"></div>
 
           <div>
@@ -809,7 +809,7 @@ export default function PassengerDashboard() {
                 No Auth Required
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-3">
               <span>🚌 Passenger Live Tracker</span>
             </h1>
           </div>
@@ -856,7 +856,7 @@ export default function PassengerDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-grow min-h-[600px]">
 
           {/* SIDEBAR / BOTTOM PANEL: Active Buses List */}
-          <div className="lg:col-span-4 flex flex-col bg-zinc-900/70 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-5 shadow-2xl space-y-4 max-h-[750px] overflow-hidden">
+          <div className="lg:col-span-4 flex flex-col bg-zinc-900/70 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4 max-h-[420px] lg:max-h-[750px] overflow-hidden">
             
             <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-zinc-300">

@@ -8,10 +8,8 @@ const nodemailer = require('nodemailer');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'trackmybus_secret_key_12345';
 
-// OTP cache store in memory: email -> { code, expiresAt }
 const otpStore = new Map();
 
-// Function to get/create Nodemailer transporter
 async function getTransporter() {
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
     return nodemailer.createTransport({
@@ -25,7 +23,6 @@ async function getTransporter() {
     });
   }
 
-  // Auto-generate Ethereal Email account for real online web inbox delivery
   try {
     if (!global._etherealTransporter) {
       console.log('Creating Ethereal Email test account for real web inbox delivery...');

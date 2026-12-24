@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const { getDb } = require('../db');
 const { authenticateToken } = require('./auth');
 
-// Middleware to verify admin role
+
 function requireAdmin(req, res, next) {
   if (req.user && req.user.role === 'admin') {
     next();
@@ -13,13 +13,10 @@ function requireAdmin(req, res, next) {
   }
 }
 
-// Apply authentication & admin authorization to all admin endpoints
+
 router.use(authenticateToken);
 router.use(requireAdmin);
 
-// ==================== BUSES ENDPOINTS ====================
-
-// List all buses
 router.get('/buses', async (req, res) => {
   try {
     const db = await getDb();
@@ -29,8 +26,6 @@ router.get('/buses', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
-// Add new bus
 router.post('/buses', async (req, res) => {
   const { bus_number, capacity, status } = req.body;
   if (!bus_number || !capacity) {
@@ -52,7 +47,6 @@ router.post('/buses', async (req, res) => {
   }
 });
 
-// Update bus details/status
 router.put('/buses/:id', async (req, res) => {
   const { bus_number, capacity, status } = req.body;
   const { id } = req.params;
@@ -69,7 +63,6 @@ router.put('/buses/:id', async (req, res) => {
   }
 });
 
-// Delete a bus
 router.delete('/buses/:id', async (req, res) => {
   const { id } = req.params;
   try {
@@ -81,9 +74,6 @@ router.delete('/buses/:id', async (req, res) => {
   }
 });
 
-// ==================== DRIVERS ENDPOINTS ====================
-
-// List all drivers
 router.get('/drivers', async (req, res) => {
   try {
     const db = await getDb();
@@ -248,8 +238,6 @@ router.post('/stops', async (req, res) => {
   }
 });
 
-// ==================== COMPLAINTS ENDPOINTS ====================
-
 // List all complaints
 router.get('/complaints', async (req, res) => {
   try {
@@ -274,8 +262,6 @@ router.put('/complaints/:id/resolve', async (req, res) => {
   }
 });
 
-// ==================== TRIP MONITORING ENDPOINTS ====================
-
 // List currently active trips
 router.get('/active-trips', async (req, res) => {
   try {
@@ -295,9 +281,6 @@ router.get('/active-trips', async (req, res) => {
   }
 });
 
-// ==================== DRIVER APPROVALS ENDPOINTS ====================
-
-// List pending driver registration requests (is_approved = 0)
 router.get('/pending-drivers', async (req, res) => {
   try {
     const db = await getDb();
@@ -308,7 +291,7 @@ router.get('/pending-drivers', async (req, res) => {
   }
 });
 
-// Approve a pending driver request (set is_approved = 1)
+
 router.post('/pending-drivers/:id/approve', async (req, res) => {
   const { id } = req.params;
   try {
@@ -324,7 +307,6 @@ router.post('/pending-drivers/:id/approve', async (req, res) => {
   }
 });
 
-// Reject a pending driver request (delete the user record)
 router.delete('/pending-drivers/:id/reject', async (req, res) => {
   const { id } = req.params;
   try {

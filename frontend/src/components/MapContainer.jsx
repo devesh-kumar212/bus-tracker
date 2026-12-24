@@ -192,7 +192,7 @@ export default function MapContainer({
     // Draw custom route polyline if supplied
     if (routePolyline && routePolyline.length > 1) {
       const polyline = L.polyline(routePolyline, {
-        color: '#22c55e', // Emerald Green for live route path
+        color: '#06b6d4', // Neon Cyan for live route path
         weight: 6,
         opacity: 0.9,
         lineJoin: 'round',
@@ -204,7 +204,7 @@ export default function MapContainer({
       const startPoint = routePolyline[0];
       const startIcon = L.divIcon({
         className: 'custom-start-marker',
-        html: `<div class="w-5 h-5 bg-emerald-500 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">S</div>`,
+        html: `<div class="w-5 h-5 bg-indigo-600 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">S</div>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10]
       });

@@ -285,11 +285,11 @@ export default function DriverPortal() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850">
+                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850 min-w-0">
                   <Mail className="w-4 h-4 text-teal-400 shrink-0" />
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[10px] text-zinc-500">Driver Email</div>
-                    <div className="text-xs font-bold text-white truncate max-w-[160px]">{driverInfo?.email || user?.email || '-'}</div>
+                    <div className="text-xs font-bold text-white truncate">{driverInfo?.email || user?.email || '-'}</div>
                   </div>
                 </div>
 
