@@ -152,11 +152,11 @@ export default function MapContainer({
         className: 'custom-stop-icon',
         html: `
           <div class="flex items-center justify-center">
-            <div class="w-4 h-4 bg-slate-900 border-2 border-indigo-400 rounded-full shadow-lg flex items-center justify-center hover:scale-125 transition-transform duration-200">
-              <div class="w-1.5 h-1.5 bg-indigo-400 rounded-full"></div>
+            <div class="w-4 h-4 bg-white border-[3px] border-blue-600 rounded-full shadow-md flex items-center justify-center hover:scale-125 transition-transform duration-200">
+              <div class="w-1.5 h-1.5 bg-blue-600 rounded-full"></div>
             </div>
             ${activeRouteStops.length > 0 ? `
-              <span class="absolute left-6 whitespace-nowrap bg-slate-900/90 text-indigo-300 text-xs font-semibold px-2 py-0.5 rounded-md border border-slate-700/60 shadow-md">
+              <span class="absolute left-6 whitespace-nowrap bg-white text-slate-800 text-xs font-bold px-2.5 py-0.5 rounded-lg border border-slate-200 shadow-md">
                 ${stop.stop_order}. ${stop.stop_name}
               </span>
             ` : ''}
@@ -171,11 +171,11 @@ export default function MapContainer({
       
       // Bind basic popup
       marker.bindPopup(`
-        <div class="text-slate-100 font-sans p-1">
-          <h3 class="font-bold text-sm text-indigo-300">${stop.stop_name}</h3>
-          <p class="text-xs text-slate-400 mt-1">Coordinates: ${stop.latitude.toFixed(4)}, ${stop.longitude.toFixed(4)}</p>
+        <div class="text-slate-900 font-sans p-1">
+          <h3 class="font-bold text-sm text-blue-700">${stop.stop_name}</h3>
+          <p class="text-xs text-slate-500 mt-1">Coordinates: ${stop.latitude.toFixed(4)}, ${stop.longitude.toFixed(4)}</p>
           ${stop.eta_minutes !== undefined && stop.eta_minutes > 0 ? `
-            <div class="mt-2 text-xs font-semibold bg-indigo-950/50 text-indigo-300 border border-indigo-500/30 px-2 py-1 rounded">
+            <div class="mt-2 text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 px-2 py-1 rounded-lg">
               ETA: ${stop.eta_minutes} min
             </div>
           ` : ''}
@@ -192,7 +192,7 @@ export default function MapContainer({
     // Draw custom route polyline if supplied
     if (routePolyline && routePolyline.length > 1) {
       const polyline = L.polyline(routePolyline, {
-        color: '#06b6d4', // Neon Cyan for live route path
+        color: '#2563eb',
         weight: 6,
         opacity: 0.9,
         lineJoin: 'round',
@@ -204,23 +204,23 @@ export default function MapContainer({
       const startPoint = routePolyline[0];
       const startIcon = L.divIcon({
         className: 'custom-start-marker',
-        html: `<div class="w-5 h-5 bg-indigo-600 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">S</div>`,
+        html: `<div class="w-5 h-5 bg-emerald-600 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">S</div>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10]
       });
       markersRef.current.startMarker = L.marker(startPoint, { icon: startIcon }).addTo(map)
-        .bindPopup('<div class="text-xs font-semibold font-sans text-slate-100">Start Stop / Location</div>');
+        .bindPopup('<div class="text-xs font-semibold font-sans text-slate-900">Start Stop / Location</div>');
 
       // End Marker
       const endPoint = routePolyline[routePolyline.length - 1];
       const endIcon = L.divIcon({
         className: 'custom-end-marker',
-        html: `<div class="w-5 h-5 bg-rose-500 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">D</div>`,
+        html: `<div class="w-5 h-5 bg-rose-600 border-2 border-white rounded-full flex items-center justify-center text-[10px] text-white font-black shadow-lg">D</div>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10]
       });
       markersRef.current.endMarker = L.marker(endPoint, { icon: endIcon }).addTo(map)
-        .bindPopup('<div class="text-xs font-semibold font-sans text-slate-100">Destination Stop</div>');
+        .bindPopup('<div class="text-xs font-semibold font-sans text-slate-900">Destination Stop</div>');
 
       // Fit bounds
       const bounds = L.latLngBounds(routePolyline);
@@ -282,13 +282,13 @@ export default function MapContainer({
         html: `
           <div class="relative flex items-center justify-center">
             <!-- Pulsing background ring -->
-            <div class="absolute w-10 h-10 bg-violet-500/30 rounded-full bus-pulse-active"></div>
+            <div class="absolute w-10 h-10 bg-emerald-500/25 rounded-full bus-pulse-active"></div>
             <!-- Main Bus Badge -->
-            <div class="relative w-8 h-8 flex items-center justify-center bg-violet-600 border-2 ${isSelected ? 'border-amber-400 scale-110 shadow-amber-500/50' : 'border-white'} rounded-full shadow-xl z-10 hover:scale-115 transition-transform duration-150">
+            <div class="relative w-8 h-8 flex items-center justify-center bg-emerald-600 border-2 ${isSelected ? 'border-blue-600 scale-110' : 'border-white'} rounded-full shadow-lg z-10 hover:scale-115 transition-transform duration-150">
               <span class="text-sm">🚌</span>
             </div>
             <!-- Bus Tag -->
-            <div class="absolute top-8 whitespace-nowrap bg-violet-950 text-white text-[10px] font-bold px-1.5 py-0.5 rounded border border-violet-700 shadow shadow-violet-950/80 z-20">
+            <div class="absolute top-9 whitespace-nowrap bg-slate-900 text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow z-20">
               ${bus.bus_number}
             </div>
           </div>
@@ -307,16 +307,16 @@ export default function MapContainer({
           .addTo(map);
 
         marker.bindPopup(`
-          <div class="text-slate-100 font-sans p-1">
+          <div class="text-slate-900 font-sans p-1">
             <div class="flex items-center gap-1.5">
-              <span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-violet-900 text-violet-300">BUS</span>
-              <span class="font-bold text-sm text-gray-200">${bus.bus_number}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">BUS</span>
+              <span class="font-bold text-sm text-slate-900">${bus.bus_number}</span>
             </div>
-            <h4 class="font-semibold text-xs text-indigo-300 mt-2">${bus.route_name || bus.route || 'Active Route'}</h4>
-            <div class="mt-2 flex flex-col gap-1 text-[11px] text-slate-400 border-t border-slate-700/50 pt-2">
+            <h4 class="font-semibold text-xs text-blue-700 mt-2">${bus.route_name || bus.route || 'Active Route'}</h4>
+            <div class="mt-2 flex flex-col gap-1 text-[11px] text-slate-600 border-t border-slate-200 pt-2">
               <div>Lat: ${bus.latitude.toFixed(5)}</div>
               <div>Lng: ${bus.longitude.toFixed(5)}</div>
-              ${bus.last_update || bus.updated_at ? `<div class="text-[10px] italic text-slate-500 mt-1">Updated: ${new Date(bus.last_update || bus.updated_at).toLocaleTimeString()}</div>` : ''}
+              ${bus.last_update || bus.updated_at ? `<div class="text-[10px] text-slate-400 mt-1">Updated: ${new Date(bus.last_update || bus.updated_at).toLocaleTimeString()}</div>` : ''}
             </div>
           </div>
         `);
@@ -422,16 +422,16 @@ export default function MapContainer({
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden border border-slate-800 rounded-xl shadow-inner bg-slate-900">
+    <div className="relative w-full h-full overflow-hidden border border-slate-200 rounded-2xl shadow-sm bg-slate-100">
       {/* Floating Controls Overlay */}
       <div className="absolute top-4 right-4 z-[1000] flex flex-col gap-2">
         {/* Layer Switcher Button */}
         <button
           type="button"
           onClick={() => setIsSatellite(!isSatellite)}
-          className="flex items-center gap-1.5 px-3 py-2 bg-slate-900/90 border border-slate-800 hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl text-xs font-bold shadow-2xl backdrop-blur transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer"
         >
-          <Globe className={`w-3.5 h-3.5 ${isSatellite ? 'text-blue-400' : 'text-slate-500'}`} />
+          <Globe className={`w-3.5 h-3.5 ${isSatellite ? 'text-blue-600' : 'text-slate-500'}`} />
           <span>{isSatellite ? 'Street Map' : 'Satellite View'}</span>
         </button>
 
@@ -439,11 +439,11 @@ export default function MapContainer({
         <button
           type="button"
           onClick={toggleTracking}
-          className={`flex items-center gap-1.5 px-3 py-2 bg-slate-900/90 border hover:bg-slate-800 hover:text-white rounded-xl text-xs font-bold shadow-2xl backdrop-blur transition-all cursor-pointer ${
-            isTracking ? 'border-blue-500 text-blue-400' : 'border-slate-800 text-slate-300'
+          className={`flex items-center gap-1.5 px-3 py-2 bg-white border hover:bg-slate-50 rounded-xl text-xs font-bold shadow-md transition-all cursor-pointer ${
+            isTracking ? 'border-blue-500 text-blue-600' : 'border-slate-200 text-slate-800'
           }`}
         >
-          <Locate className={`w-3.5 h-3.5 ${isTracking ? 'animate-pulse text-blue-400' : 'text-slate-500'}`} />
+          <Locate className={`w-3.5 h-3.5 ${isTracking ? 'animate-pulse text-blue-600' : 'text-slate-500'}`} />
           <span>{isTracking ? 'Tracking Live' : 'Locate Me'}</span>
         </button>
       </div>

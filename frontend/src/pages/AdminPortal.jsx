@@ -4,7 +4,6 @@ import MapContainer from '../components/MapContainer';
 import { apiRequest, logout, getAuthUser, initSocket, joinRoom, leaveRoom } from '../services/api';
 import { getPendingDrivers, approveDriver, rejectDriver } from '../services/authService';
 import {
-  Shield,
   Activity,
   Layers,
   Users,
@@ -13,26 +12,23 @@ import {
   Plus,
   Trash2,
   CheckCircle,
-  Clock,
   Loader2,
   ArrowLeft,
   LogOut,
-  MapPin,
-  Settings
+  Settings,
+  Shield
 } from 'lucide-react';
 
 export default function AdminPortal() {
   const navigate = useNavigate();
   const [user, setUser] = useState(getAuthUser());
 
-  // Login form state
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // General state
-  const [activeTab, setActiveTab] = useState('monitor'); // monitor, buses, drivers, routes, complaints
+  const [activeTab, setActiveTab] = useState('monitor');
   const [loading, setLoading] = useState(false);
   const [buses, setBuses] = useState([]);
   const [drivers, setDrivers] = useState([]);
@@ -41,9 +37,8 @@ export default function AdminPortal() {
   const [stops, setStops] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [activeTrips, setActiveTrips] = useState([]);
-  const [selectedBusId, setSelectedBusId] = useState(null); // for tracking on monitor map
+  const [selectedBusId, setSelectedBusId] = useState(null);
 
-  // Dialog / Modal Form States
   const [showBusModal, setShowBusModal] = useState(false);
   const [newBus, setNewBus] = useState({ bus_number: '', capacity: 40, status: 'inactive' });
   
@@ -54,9 +49,8 @@ export default function AdminPortal() {
   const [newStop, setNewStop] = useState({ stop_name: '', latitude: 26.4601, longitude: 74.6441 });
 
   const [showRouteModal, setShowRouteModal] = useState(false);
-  const [newRoute, setNewRoute] = useState({ route_name: '', description: '', stops: [] }); // array of stop ids
+  const [newRoute, setNewRoute] = useState({ route_name: '', description: '', stops: [] });
 
-  // 1. Authorization check
   useEffect(() => {
     if (user) {
       if (user.role !== 'admin') {
@@ -64,8 +58,7 @@ export default function AdminPortal() {
         handleLogout();
       } else {
         loadMetrics();
-        // Join socket channel to listen to all location updates live
-        const socket = initSocket();
+        initSocket();
         joinRoom('admin_monitor');
       }
     }
@@ -74,31 +67,23 @@ export default function AdminPortal() {
     };
   }, [user]);
 
-  // 2. Fetch data based on active tab
   useEffect(() => {
     if (user) {
       loadTabData();
     }
   }, [activeTab, user]);
 
-  // 3. Socket updates for active fleet monitor map
   useEffect(() => {
     if (!user) return;
     const socket = initSocket();
 
     const handleLocationUpdate = (updatedBus) => {
-      console.log('Admin received socket location update:', updatedBus);
       setActiveTrips(prev => {
         const exists = prev.some(t => t.trip_id.toString() === updatedBus.trip_id.toString());
         if (exists) {
           return prev.map(t => 
             t.trip_id.toString() === updatedBus.trip_id.toString()
-              ? {
-                  ...t,
-                  current_latitude: updatedBus.latitude,
-                  current_longitude: updatedBus.longitude,
-                  last_update: updatedBus.last_update
-                }
+              ? { ...t, current_latitude: updatedBus.latitude, current_longitude: updatedBus.longitude, last_update: updatedBus.last_update }
               : t
           );
         } else {
@@ -115,13 +100,9 @@ export default function AdminPortal() {
     };
 
     socket.on('location_changed', handleLocationUpdate);
-
-    return () => {
-      socket.off('location_changed', handleLocationUpdate);
-    };
+    return () => socket.off('location_changed', handleLocationUpdate);
   }, [user]);
 
-  // Loading initial stats summary
   const loadMetrics = async () => {
     try {
       const activeTripsList = await apiRequest('/admin/active-trips');
@@ -146,7 +127,6 @@ export default function AdminPortal() {
         const driversList = await apiRequest('/admin/drivers').catch(() => []);
         const pendingList = await getPendingDrivers().catch(() => []);
         const apiPending = await apiRequest('/admin/pending-drivers').catch(() => []);
-        // Combine pending drivers from Supabase and API
         const combinedPending = [...pendingList];
         apiPending.forEach(ap => {
           if (!combinedPending.some(p => p.email === ap.username || p.email === ap.email)) {
@@ -174,7 +154,6 @@ export default function AdminPortal() {
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!username || !password) return;
-
     setLoggingIn(true);
     setAuthError(null);
     try {
@@ -184,12 +163,8 @@ export default function AdminPortal() {
         body: JSON.stringify({ username, password })
       });
       const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || 'Authentication failed');
-      }
-      if (data.user.role !== 'admin') {
-        throw new Error('Access denied. Administrator credentials required.');
-      }
+      if (!response.ok) throw new Error(data.error || 'Authentication failed');
+      if (data.user.role !== 'admin') throw new Error('Access denied. Administrator credentials required.');
       localStorage.setItem('tmb_token', data.token);
       localStorage.setItem('tmb_user', JSON.stringify(data.user));
       setUser(data.user);
@@ -206,14 +181,10 @@ export default function AdminPortal() {
     setActiveTrips([]);
   };
 
-  // ==================== BUS CRUD API OPERATIONS ====================
   const handleAddBus = async (e) => {
     e.preventDefault();
     try {
-      await apiRequest('/admin/buses', {
-        method: 'POST',
-        body: JSON.stringify(newBus)
-      });
+      await apiRequest('/admin/buses', { method: 'POST', body: JSON.stringify(newBus) });
       setShowBusModal(false);
       setNewBus({ bus_number: '', capacity: 40, status: 'inactive' });
       loadTabData();
@@ -227,11 +198,7 @@ export default function AdminPortal() {
     try {
       await apiRequest(`/admin/buses/${bus.id}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          bus_number: bus.bus_number,
-          capacity: bus.capacity,
-          status: nextStatus
-        })
+        body: JSON.stringify({ bus_number: bus.bus_number, capacity: bus.capacity, status: nextStatus })
       });
       loadTabData();
     } catch (err) {
@@ -249,14 +216,10 @@ export default function AdminPortal() {
     }
   };
 
-  // ==================== DRIVER CRUD API OPERATIONS ====================
   const handleAddDriver = async (e) => {
     e.preventDefault();
     try {
-      await apiRequest('/admin/drivers', {
-        method: 'POST',
-        body: JSON.stringify(newDriver)
-      });
+      await apiRequest('/admin/drivers', { method: 'POST', body: JSON.stringify(newDriver) });
       setShowDriverModal(false);
       setNewDriver({ name: '', username: '', password: '' });
       loadTabData();
@@ -278,13 +241,10 @@ export default function AdminPortal() {
   const handleApproveDriver = async (driver) => {
     try {
       const driverName = typeof driver === 'object' ? driver.name : 'Driver';
-
       const result = await approveDriver(driver);
-
       if (typeof driver === 'object' && typeof driver.id === 'number') {
         await apiRequest(`/admin/pending-drivers/${driver.id}/approve`, { method: 'POST' }).catch(() => {});
       }
-
       if (result && result.alreadyApproved) {
         alert(`Driver "${driverName}" is already approved. Duplicate approval email was not sent.`);
       } else {
@@ -301,11 +261,9 @@ export default function AdminPortal() {
     if (!confirm(`Are you sure you want to reject registration for "${driverName}"?`)) return;
     try {
       await rejectDriver(driver);
-
       if (typeof driver === 'object' && typeof driver.id === 'number') {
         await apiRequest(`/admin/pending-drivers/${driver.id}/reject`, { method: 'DELETE' }).catch(() => {});
       }
-
       alert(`Driver registration for "${driverName}" was rejected.`);
       loadTabData();
     } catch (err) {
@@ -313,17 +271,12 @@ export default function AdminPortal() {
     }
   };
 
-  // ==================== STOP CRUD API OPERATIONS ====================
   const handleAddStop = async (e) => {
     e.preventDefault();
     try {
       await apiRequest('/admin/stops', {
         method: 'POST',
-        body: JSON.stringify({
-          ...newStop,
-          latitude: parseFloat(newStop.latitude),
-          longitude: parseFloat(newStop.longitude)
-        })
+        body: JSON.stringify({ ...newStop, latitude: parseFloat(newStop.latitude), longitude: parseFloat(newStop.longitude) })
       });
       setShowStopModal(false);
       setNewStop({ stop_name: '', latitude: 26.4601, longitude: 74.6441 });
@@ -333,15 +286,11 @@ export default function AdminPortal() {
     }
   };
 
-  // ==================== ROUTE CRUD API OPERATIONS ====================
   const toggleStopInRoute = (stopId) => {
     setNewRoute(prev => {
       const idx = prev.stops.indexOf(stopId);
-      if (idx !== -1) {
-        return { ...prev, stops: prev.stops.filter(id => id !== stopId) };
-      } else {
-        return { ...prev, stops: [...prev.stops, stopId] };
-      }
+      if (idx !== -1) return { ...prev, stops: prev.stops.filter(id => id !== stopId) };
+      return { ...prev, stops: [...prev.stops, stopId] };
     });
   };
 
@@ -352,15 +301,10 @@ export default function AdminPortal() {
       alert('A route must have at least 2 stops configured.');
       return;
     }
-
     try {
       await apiRequest('/admin/routes', {
         method: 'POST',
-        body: JSON.stringify({
-          route_name: newRoute.route_name,
-          description: newRoute.description,
-          stops: newRoute.stops
-        })
+        body: JSON.stringify({ route_name: newRoute.route_name, description: newRoute.description, stops: newRoute.stops })
       });
       setShowRouteModal(false);
       setNewRoute({ route_name: '', description: '', stops: [] });
@@ -380,7 +324,6 @@ export default function AdminPortal() {
     }
   };
 
-  // ==================== COMPLAINTS TICKET API OPERATIONS ====================
   const resolveComplaint = async (id) => {
     try {
       await apiRequest(`/admin/complaints/${id}/resolve`, { method: 'PUT' });
@@ -390,7 +333,6 @@ export default function AdminPortal() {
     }
   };
 
-  // Convert activeTrips telemetry array to fit Map structure
   const monitorBuses = activeTrips.map(trip => ({
     trip_id: trip.trip_id,
     bus_number: trip.bus_number,
@@ -400,233 +342,183 @@ export default function AdminPortal() {
     last_update: trip.last_update
   }));
 
-  // Login component layout
+  const inputCls = "w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 outline-none rounded-xl px-3.5 py-2.5 text-xs text-slate-900 placeholder-slate-400 transition-all";
+
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center px-4 font-sans relative">
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-violet-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 font-sans relative">
+        <div className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none"></div>
 
         <button 
           onClick={() => navigate('/')} 
-          className="absolute top-6 left-6 flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-white transition-colors"
+          className="absolute top-6 left-6 flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer z-10"
         >
           <ArrowLeft className="w-4 h-4" /> Back
         </button>
 
-        <div className="w-full max-w-md bg-slate-900/60 backdrop-blur-md border border-slate-800 rounded-2xl shadow-2xl p-8 z-10">
-          <div className="text-center mb-8">
-            <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold mx-auto mb-4 text-xl shadow-lg shadow-indigo-900/30">
-              🛡️
-            </div>
-            <h2 className="text-2xl font-bold text-white">Admin Control Center</h2>
-            <p className="text-xs text-slate-400 mt-1">Manage public transit configurations</p>
-          </div>
-
-          <form onSubmit={handleLogin} className="space-y-5">
-            {authError && (
-              <div className="flex items-center gap-2 p-3.5 bg-rose-950/40 border border-rose-800/60 rounded-xl text-xs text-rose-300">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{authError}</span>
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-xl shadow-slate-900/5 overflow-hidden z-10">
+          <div className="h-1.5 bg-slate-900"></div>
+          <div className="p-8">
+            <div className="text-center mb-7">
+              <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white mx-auto mb-4 shadow-sm">
+                <Shield className="w-6 h-6" />
               </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Administrator Username</label>
-              <input
-                type="text"
-                required
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-xl px-4 py-3 text-xs text-white"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="e.g. nikhilnayak96024@gmail.com"
-              />
+              <h2 className="text-2xl font-extrabold text-slate-900">Admin Control Center</h2>
+              <p className="text-xs text-slate-500 mt-1">Manage public transit configurations</p>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5">Secret Key / Password</label>
-              <input
-                type="password"
-                required
-                className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-xl px-4 py-3 text-xs text-white"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
+            <form onSubmit={handleLogin} className="space-y-4">
+              {authError && (
+                <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-medium text-rose-700">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Administrator Email</label>
+                <input type="text" required className={inputCls} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. admin@example.com" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                <input type="password" required className={inputCls} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loggingIn}
+                className="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loggingIn && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>Enter Workspace</span>
+              </button>
+            </form>
+
+            <div className="mt-6 text-center text-[11px] text-slate-400 border-t border-slate-100 pt-4">
+              Secured admin panel. Registered administrators only.
             </div>
-
-            <button
-              type="submit"
-              disabled={loggingIn}
-              className="w-full py-3 bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-750 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-indigo-900/30 flex items-center justify-center gap-1.5"
-            >
-              {loggingIn && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>Enter Workspace</span>
-            </button>
-          </form>
-
-          <div className="mt-6 text-center text-[10px] text-slate-500 font-light border-t border-slate-800/80 pt-4">
-            Secured admin panel. Unauthenticated requests are logged. Registered administrators only.
           </div>
         </div>
       </div>
     );
   }
 
-  // Dashboard layout
+  const navTabs = [
+    { id: 'monitor', label: 'Fleet Monitor', icon: Activity, badge: activeTrips.length },
+    { id: 'buses', label: 'Buses', icon: Settings },
+    { id: 'drivers', label: 'Drivers', icon: Users, badge: pendingDrivers.length },
+    { id: 'routes', label: 'Routes & Stops', icon: Layers },
+    { id: 'complaints', label: 'Feedback', icon: MessageSquare }
+  ];
+
   return (
-    <div className="flex flex-col h-screen bg-slate-950 text-gray-100 overflow-hidden font-sans">
+    <div className="flex flex-col h-screen bg-slate-50 text-slate-900 overflow-hidden font-sans">
       
-      {/* Top navbar */}
-      <header className="flex justify-between items-center gap-2 bg-slate-900 border-b border-slate-800 px-3 sm:px-6 py-3 sm:py-4 z-10 shrink-0">
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold shadow shadow-indigo-900/40">
-            🛡️
+      {/* Top Navbar */}
+      <header className="flex justify-between items-center gap-2 bg-white border-b border-slate-200 px-4 sm:px-6 h-16 z-10 shrink-0 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 shrink-0 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
+            <Shield className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-sm sm:text-base font-bold text-white flex flex-wrap items-center gap-1.5 sm:gap-2 truncate">
+            <h1 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2 truncate">
               <span className="truncate">TrackMyBus Admin</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 shrink-0">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
                 {user.name}
               </span>
             </h1>
-            <p className="hidden sm:block text-xs text-slate-500 font-medium">Global Transit Management Workspace</p>
+            <p className="hidden sm:block text-[11px] text-slate-500 font-medium">Fleet Management Workspace</p>
           </div>
         </div>
 
         <button
           onClick={handleLogout}
-          className="shrink-0 flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 bg-slate-800 border border-slate-700 hover:bg-slate-700 hover:border-slate-650 rounded-lg text-slate-400 hover:text-white transition-all"
+          className="shrink-0 flex items-center gap-1.5 text-xs font-bold px-3 py-2 bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 rounded-xl text-slate-600 transition-all cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Exit Panel</span>
         </button>
       </header>
 
-      {/* Workspace panel split */}
+      {/* Main Split Layout */}
       <div className="flex flex-col md:flex-row flex-grow overflow-hidden relative">
         
-        {/* Left Sidebars - Tab bar */}
-        <aside className="w-full md:w-[260px] bg-slate-900 border-b md:border-b-0 md:border-r border-slate-850 flex flex-col shrink-0 z-20">
-          <nav className="p-3 md:p-4 flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto space-x-2 md:space-x-0 md:space-y-1 flex-grow scrollbar-thin">
-            <button
-              onClick={() => setActiveTab('monitor')}
-              className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                activeTab === 'monitor'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/35'
-                  : 'text-slate-400 hover:bg-slate-850 hover:text-white'
-              }`}
-            >
-              <Activity className="w-4 h-4" />
-              <span>Fleet Monitor</span>
-              {activeTrips.length > 0 && (
-                <span className="ml-2 md:ml-auto w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center justify-center animate-pulse">
-                  {activeTrips.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={() => setActiveTab('buses')}
-              className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                activeTab === 'buses'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/35'
-                  : 'text-slate-400 hover:bg-slate-850 hover:text-white'
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-              <span>Buses</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('drivers')}
-              className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                activeTab === 'drivers'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/35'
-                  : 'text-slate-400 hover:bg-slate-850 hover:text-white'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              <span>Drivers</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('routes')}
-              className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                activeTab === 'routes'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/35'
-                  : 'text-slate-400 hover:bg-slate-850 hover:text-white'
-              }`}
-            >
-              <Layers className="w-4 h-4" />
-              <span>Routes & Stops</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('complaints')}
-              className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                activeTab === 'complaints'
-                  ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-900/35'
-                  : 'text-slate-400 hover:bg-slate-850 hover:text-white'
-              }`}
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Feedback</span>
-            </button>
+        {/* Sidebar Tabs */}
+        <aside className="w-full md:w-[240px] bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col shrink-0 z-20">
+          <nav className="p-2.5 md:p-3 flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto gap-1.5 md:gap-1 flex-grow">
+            {navTabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-auto md:w-full whitespace-nowrap shrink-0 flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left cursor-pointer ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
+                  {tab.badge > 0 && (
+                    <span className={`ml-auto min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                      isActive ? 'bg-white/20 text-white' : tab.id === 'monitor' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    }`}>
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
         </aside>
 
-        {/* Right Content Panel */}
-        <main className="flex-grow h-full bg-slate-950 overflow-y-auto flex flex-col p-3 sm:p-6">
+        {/* Right Content Canvas */}
+        <main className="flex-grow h-full bg-slate-50 overflow-y-auto flex flex-col p-4 sm:p-6 relative">
           
           {loading && (
-            <div className="absolute top-4 right-4 z-30 bg-slate-900/80 border border-slate-800 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-light text-slate-400">
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-500" /> Updating feed...
+            <div className="absolute top-4 right-4 z-30 bg-white border border-slate-200 px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" /> Updating...
             </div>
           )}
 
-          {/* ==================== MONITOR TAB CANVAS ==================== */}
+          {/* MONITOR TAB */}
           {activeTab === 'monitor' && (
-            <div className="flex-grow flex flex-col lg:flex-row gap-4 sm:gap-6 h-full overflow-y-auto lg:overflow-hidden min-h-[450px]">
-              
-              {/* Active bus listing sidebar */}
-              <div className="w-full lg:w-[300px] flex flex-col gap-3 sm:gap-4 shrink-0 overflow-y-auto max-h-[260px] lg:max-h-none lg:h-full pr-1">
+            <div className="flex-grow flex flex-col lg:flex-row gap-4 sm:gap-5 h-full overflow-y-auto lg:overflow-hidden min-h-[450px]">
+              <div className="w-full lg:w-[290px] flex flex-col gap-3 shrink-0 overflow-y-auto max-h-[240px] lg:max-h-none lg:h-full pr-1">
                 <div>
-                  <h2 className="text-lg font-bold text-white">Live Fleet Status</h2>
-                  <p className="text-xs text-slate-400 mt-1">Real-time GPS coordinates reported by drivers</p>
+                  <h2 className="text-lg font-extrabold text-slate-900">Live Fleet Status</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Real-time GPS coordinates from drivers</p>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {activeTrips.length === 0 ? (
-                    <div className="p-4 bg-slate-900/50 border border-slate-800 rounded-xl text-center text-xs text-slate-500 italic">
+                    <div className="p-5 bg-white border border-slate-200 rounded-2xl text-center text-xs text-slate-500">
                       No active buses on the road currently.
                     </div>
                   ) : (
                     activeTrips.map(trip => (
                       <div
                         key={trip.trip_id}
-                        onClick={() => setSelectedBusId(
-                          selectedBusId === trip.trip_id ? null : trip.trip_id
-                        )}
-                        className={`p-4 rounded-xl border transition-all cursor-pointer ${
+                        onClick={() => setSelectedBusId(selectedBusId === trip.trip_id ? null : trip.trip_id)}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer bg-white shadow-sm ${
                           selectedBusId === trip.trip_id
-                            ? 'bg-indigo-950/40 border-indigo-500'
-                            : 'bg-slate-900/40 border-slate-800 hover:border-slate-700/65'
+                            ? 'border-blue-500 ring-2 ring-blue-100'
+                            : 'border-slate-200 hover:border-blue-300'
                         }`}
                       >
-                        <div className="flex justify-between items-start mb-2">
-                          <h4 className="font-bold text-sm text-gray-200">🚌 {trip.bus_number}</h4>
-                          <span className="text-[9px] bg-indigo-900/60 text-indigo-300 font-bold px-1.5 py-0.5 rounded border border-indigo-800/40">
+                        <div className="flex justify-between items-start mb-1.5">
+                          <h4 className="font-bold text-sm text-slate-900">🚌 {trip.bus_number}</h4>
+                          <span className="text-[10px] bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-full border border-blue-200">
                             TRIP #{trip.trip_id}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-400 font-medium truncate">{trip.route_name}</p>
-                        
-                        <div className="flex items-center justify-between text-[10px] text-slate-500 mt-3 pt-2.5 border-t border-slate-850">
+                        <p className="text-xs text-slate-600 font-medium truncate">{trip.route_name}</p>
+                        <div className="flex items-center justify-between text-[10px] text-slate-400 mt-2.5 pt-2 border-t border-slate-100">
                           <span>Driver: {trip.driver_name || 'N/A'}</span>
-                          <span>
-                            {trip.last_update ? new Date(trip.last_update).toLocaleTimeString() : 'No timestamp'}
-                          </span>
+                          <span>{trip.last_update ? new Date(trip.last_update).toLocaleTimeString() : 'No timestamp'}</span>
                         </div>
                       </div>
                     ))
@@ -634,7 +526,6 @@ export default function AdminPortal() {
                 </div>
               </div>
 
-              {/* Map rendering */}
               <div className="flex-grow h-full min-h-[400px]">
                 <MapContainer
                   stops={stops}
@@ -643,57 +534,54 @@ export default function AdminPortal() {
                   onBusClick={(bus) => setSelectedBusId(bus.trip_id)}
                 />
               </div>
-
             </div>
           )}
 
-          {/* ==================== BUSES TAB CRUD ==================== */}
+          {/* BUSES TAB */}
           {activeTab === 'buses' && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
+            <div className="space-y-5">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-white">Buses Fleet Configuration</h2>
-                  <p className="text-xs text-slate-400 mt-1">Manage public transit buses details and active statuses</p>
+                  <h2 className="text-xl font-extrabold text-slate-900">Buses Fleet</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Manage buses and operational statuses</p>
                 </div>
                 <button
                   onClick={() => setShowBusModal(true)}
-                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow transition-all"
+                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Add New Bus
                 </button>
               </div>
 
-              <div className="bg-slate-900 border border-slate-850 rounded-2xl overflow-hidden shadow-2xl">
-                <table className="w-full text-left border-collapse text-xs text-slate-400">
-                  <thead className="bg-slate-850 text-white font-bold border-b border-slate-850 uppercase tracking-wider text-[10px]">
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
+                <table className="w-full text-left border-collapse text-xs text-slate-600">
+                  <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
                     <tr>
                       <th className="p-4">Bus ID</th>
                       <th className="p-4">Bus Number</th>
-                      <th className="p-4">Capacity (Seats)</th>
-                      <th className="p-4">Operational Status</th>
+                      <th className="p-4">Capacity</th>
+                      <th className="p-4">Status</th>
                       <th className="p-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-850">
+                  <tbody className="divide-y divide-slate-100">
                     {buses.length === 0 ? (
-                      <tr>
-                        <td colSpan="5" className="p-8 text-center text-slate-500 italic">No buses configured yet.</td>
-                      </tr>
+                      <tr><td colSpan="5" className="p-8 text-center text-slate-400">No buses configured yet.</td></tr>
                     ) : (
                       buses.map(b => (
-                        <tr key={b.id} className="hover:bg-slate-850/30">
-                          <td className="p-4 font-mono font-bold text-slate-500">#{b.id}</td>
-                          <td className="p-4 text-white font-bold">{b.bus_number}</td>
-                          <td className="p-4">{b.capacity} commuters</td>
+                        <tr key={b.id} className="hover:bg-slate-50/80">
+                          <td className="p-4 font-mono font-bold text-slate-400">#{b.id}</td>
+                          <td className="p-4 text-slate-900 font-bold">{b.bus_number}</td>
+                          <td className="p-4">{b.capacity} seats</td>
                           <td className="p-4">
                             <button
                               onClick={() => toggleBusStatus(b)}
-                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition-all ${
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border uppercase transition-all cursor-pointer ${
                                 b.status === 'active'
-                                  ? 'bg-emerald-950 text-emerald-300 border-emerald-800 hover:bg-emerald-900/30'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : b.status === 'maintenance'
-                                  ? 'bg-rose-950 text-rose-300 border-rose-800 hover:bg-rose-900/30'
-                                  : 'bg-slate-950 text-slate-400 border-slate-850 hover:bg-slate-800/30'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
                               }`}
                               title="Click to toggle status"
                             >
@@ -703,7 +591,7 @@ export default function AdminPortal() {
                           <td className="p-4 text-right">
                             <button
                               onClick={() => handleDeleteBus(b.id)}
-                              className="p-2 bg-slate-950 hover:bg-rose-950 border border-slate-850 hover:border-rose-900 text-slate-500 hover:text-rose-400 rounded-lg transition-all"
+                              className="p-2 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
                               title="Delete Bus"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -718,120 +606,74 @@ export default function AdminPortal() {
             </div>
           )}
 
-          {/* ==================== DRIVERS TAB CRUD ==================== */}
+          {/* DRIVERS TAB */}
           {activeTab === 'drivers' && (
             <div className="space-y-6">
-              <div className="flex justify-between items-center">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-white">Assigned Bus Drivers</h2>
-                  <p className="text-xs text-slate-400 mt-1">Manage employee login profiles and track operational logs</p>
+                  <h2 className="text-xl font-extrabold text-slate-900">Drivers</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Manage registered drivers and review pending requests</p>
                 </div>
                 <button
                   onClick={() => setShowDriverModal(true)}
-                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow transition-all"
+                  className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-all cursor-pointer"
                 >
                   <Plus className="w-4 h-4" /> Register Driver
                 </button>
               </div>
 
-              <div className="bg-slate-900 border border-slate-850 rounded-2xl overflow-hidden shadow-2xl">
-                <table className="w-full text-left border-collapse text-xs text-slate-400">
-                  <thead className="bg-slate-850 text-white font-bold border-b border-slate-850 uppercase tracking-wider text-[10px]">
-                    <tr>
-                      <th className="p-4">Driver ID</th>
-                      <th className="p-4">Full Name</th>
-                      <th className="p-4">Username</th>
-                      <th className="p-4">Assigned On</th>
-                      <th className="p-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-850">
-                    {drivers.length === 0 ? (
-                      <tr>
-                        <td colSpan="5" className="p-8 text-center text-slate-500 italic">No drivers registered yet.</td>
-                      </tr>
-                    ) : (
-                      drivers.map(d => (
-                        <tr key={d.id} className="hover:bg-slate-850/30">
-                          <td className="p-4 font-mono font-bold text-slate-500">#{d.id}</td>
-                          <td className="p-4 text-white font-bold">{d.name}</td>
-                          <td className="p-4 font-semibold text-slate-300">{d.username}</td>
-                          <td className="p-4">{d.created_at ? new Date(d.created_at).toLocaleDateString() : 'N/A'}</td>
-                          <td className="p-4 text-right">
-                            <button
-                              onClick={() => handleDeleteDriver(d.id)}
-                              className="p-2 bg-slate-950 hover:bg-rose-950 border border-slate-850 hover:border-rose-900 text-slate-500 hover:text-rose-400 rounded-lg transition-all"
-                              title="Deregister Driver"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {/* Pending Driver Requests */}
+              <div id="driver-requests" className="space-y-3">
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <span>Pending Driver Requests</span>
+                  {pendingDrivers.length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                      {pendingDrivers.length} pending
+                    </span>
+                  )}
+                </h3>
 
-              {/* Pending Driver Requests section */}
-              <div id="driver-requests" className="pt-8 border-t border-slate-800 space-y-4">
-                <div>
-                  <h3 className="text-md font-bold text-white flex items-center gap-2">
-                    <span>Driver Requests</span>
-                    {pendingDrivers.length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        {pendingDrivers.length} pending
-                      </span>
-                    )}
-                  </h3>
-                  <p className="text-xs text-slate-450 mt-1">Review driver registration requests and grant or decline dashboard access</p>
-                </div>
-
-                <div className="bg-slate-900 border border-slate-850 rounded-2xl overflow-hidden shadow-2xl">
-                  <table className="w-full text-left border-collapse text-xs text-slate-400">
-                    <thead className="bg-slate-850 text-white font-bold border-b border-slate-850 uppercase tracking-wider text-[10px]">
+                <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
+                  <table className="w-full text-left border-collapse text-xs text-slate-600">
+                    <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
                       <tr>
-                        <th className="p-4">Driver Name</th>
+                        <th className="p-4">Name</th>
                         <th className="p-4">Email</th>
                         <th className="p-4">Route</th>
-                        <th className="p-4">Bus Number</th>
-                        <th className="p-4">Registration Date</th>
+                        <th className="p-4">Bus</th>
+                        <th className="p-4">Date</th>
                         <th className="p-4">Status</th>
                         <th className="p-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-850">
+                    <tbody className="divide-y divide-slate-100">
                       {pendingDrivers.length === 0 ? (
-                        <tr>
-                          <td colSpan="7" className="p-8 text-center text-slate-500 italic">No pending driver registration requests.</td>
-                        </tr>
+                        <tr><td colSpan="7" className="p-8 text-center text-slate-400">No pending driver registration requests.</td></tr>
                       ) : (
                         pendingDrivers.map(d => (
-                          <tr key={d.id || d.uid} className="hover:bg-slate-850/30">
-                            <td className="p-4 text-white font-bold">{d.name}</td>
-                            <td className="p-4 font-semibold text-slate-300">{d.email || d.username}</td>
-                            <td className="p-4 text-slate-300">{d.route || 'College → Bus Stand'}</td>
-                            <td className="p-4 font-mono font-bold text-cyan-400">{d.busNumber || d.bus_number || 'BUS-101'}</td>
-                            <td className="p-4 text-slate-400">
+                          <tr key={d.id || d.uid} className="hover:bg-slate-50/80">
+                            <td className="p-4 text-slate-900 font-bold">{d.name}</td>
+                            <td className="p-4 font-medium text-slate-700">{d.email || d.username}</td>
+                            <td className="p-4 text-slate-600">{d.route || 'Assigned Route'}</td>
+                            <td className="p-4 font-mono font-bold text-blue-600">{d.busNumber || d.bus_number || 'BUS-101'}</td>
+                            <td className="p-4 text-slate-500">
                               {d.createdAt ? new Date(d.createdAt).toLocaleDateString() : d.created_at ? new Date(d.created_at).toLocaleDateString() : new Date().toLocaleDateString()}
                             </td>
                             <td className="p-4">
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 uppercase tracking-wide">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase">
                                 {d.status || 'pending'}
                               </span>
                             </td>
-                            <td className="p-4 text-right space-x-2">
+                            <td className="p-4 text-right space-x-2 whitespace-nowrap">
                               <button
                                 onClick={() => handleApproveDriver(d)}
-                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer shadow-sm"
-                                title="Approve Request"
+                                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition-all cursor-pointer shadow-sm"
                               >
                                 Approve
                               </button>
                               <button
                                 onClick={() => handleRejectDriver(d)}
-                                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg transition-all cursor-pointer shadow-sm"
-                                title="Reject Request"
+                                className="px-3 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-xs font-bold rounded-lg transition-all cursor-pointer"
                               >
                                 Reject
                               </button>
@@ -844,58 +686,94 @@ export default function AdminPortal() {
                 </div>
               </div>
 
+              {/* Approved Drivers Table */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-extrabold text-slate-900">Registered Drivers</h3>
+                <div className="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-sm">
+                  <table className="w-full text-left border-collapse text-xs text-slate-600">
+                    <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th className="p-4">ID</th>
+                        <th className="p-4">Full Name</th>
+                        <th className="p-4">Username / Email</th>
+                        <th className="p-4">Registered</th>
+                        <th className="p-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {drivers.length === 0 ? (
+                        <tr><td colSpan="5" className="p-8 text-center text-slate-400">No drivers registered yet.</td></tr>
+                      ) : (
+                        drivers.map(d => (
+                          <tr key={d.id} className="hover:bg-slate-50/80">
+                            <td className="p-4 font-mono font-bold text-slate-400">#{d.id}</td>
+                            <td className="p-4 text-slate-900 font-bold">{d.name}</td>
+                            <td className="p-4 font-medium text-slate-700">{d.username}</td>
+                            <td className="p-4">{d.created_at ? new Date(d.created_at).toLocaleDateString() : 'N/A'}</td>
+                            <td className="p-4 text-right">
+                              <button
+                                onClick={() => handleDeleteDriver(d.id)}
+                                className="p-2 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
+                                title="Delete Driver"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             </div>
           )}
 
-          {/* ==================== ROUTES & STOPS TAB CRUD ==================== */}
+          {/* ROUTES & STOPS TAB */}
           {activeTab === 'routes' && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              
-              {/* Routes Listing Sidebar (2/3 width) */}
-              <div className="lg:col-span-2 space-y-6">
-                <div className="flex justify-between items-center">
+              <div className="lg:col-span-2 space-y-4">
+                <div className="flex flex-wrap justify-between items-center gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-white">Route Schedules</h2>
-                    <p className="text-xs text-slate-400 mt-1">Configure physical route paths and map stop timelines</p>
+                    <h2 className="text-xl font-extrabold text-slate-900">Route Schedules</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Configure route paths and ordered stop sequences</p>
                   </div>
                   <button
                     onClick={() => setShowRouteModal(true)}
-                    className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow transition-all"
+                    className="flex items-center gap-1.5 text-xs font-bold px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm transition-all cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" /> Create Route Path
+                    <Plus className="w-4 h-4" /> Create Route
                   </button>
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {routes.length === 0 ? (
-                    <div className="p-6 bg-slate-900 border border-slate-850 rounded-xl text-center text-xs text-slate-500 italic">No routes configured.</div>
+                    <div className="p-8 bg-white border border-slate-200 rounded-2xl text-center text-xs text-slate-400">No routes configured.</div>
                   ) : (
                     routes.map(r => (
-                      <div key={r.id} className="p-5 rounded-2xl bg-slate-900 border border-slate-850 shadow-md space-y-4">
+                      <div key={r.id} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
                         <div className="flex justify-between items-start gap-4">
                           <div>
-                            <h3 className="font-bold text-sm text-white">{r.route_name}</h3>
-                            <p className="text-xs text-slate-500 mt-1">{r.description || 'No description provided.'}</p>
+                            <h3 className="font-bold text-sm text-slate-900">{r.route_name}</h3>
+                            <p className="text-xs text-slate-500 mt-0.5">{r.description || 'No description provided.'}</p>
                           </div>
                           <button
                             onClick={() => handleDeleteRoute(r.id)}
-                            className="p-2 bg-slate-950 hover:bg-rose-950 border border-slate-850 hover:border-rose-900 text-slate-500 hover:text-rose-400 rounded-lg transition-all"
-                            title="Delete Route"
+                            className="p-2 bg-slate-50 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-500 hover:text-rose-600 rounded-lg transition-all cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
 
-                        {/* Stop markers sequence */}
-                        <div className="pt-3 border-t border-slate-850">
-                          <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold block mb-2.5">Stops Flow:</span>
+                        <div className="pt-3 border-t border-slate-100">
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold block mb-2">Stops Flow</span>
                           <div className="flex flex-wrap items-center gap-1.5 text-xs">
                             {r.stops && r.stops.map((stop, idx) => (
                               <div key={stop.id} className="flex items-center gap-1.5">
-                                <span className="bg-slate-950 text-indigo-300 px-2.5 py-1 rounded-lg border border-slate-800 font-medium">
+                                <span className="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg border border-blue-200 font-semibold">
                                   {stop.stop_order}. {stop.stop_name}
                                 </span>
-                                {idx < r.stops.length - 1 && <span className="text-slate-600 font-bold">&rarr;</span>}
+                                {idx < r.stops.length - 1 && <span className="text-slate-400 font-bold">&rarr;</span>}
                               </div>
                             ))}
                           </div>
@@ -906,91 +784,89 @@ export default function AdminPortal() {
                 </div>
               </div>
 
-              {/* Standalone Stops (1/3 width) */}
-              <div className="space-y-6">
+              <div className="space-y-4">
                 <div className="flex justify-between items-center">
                   <div>
-                    <h2 className="text-lg font-bold text-white">Stops Registry</h2>
-                    <p className="text-xs text-slate-400 mt-1">Independent GPS waypoints</p>
+                    <h2 className="text-lg font-extrabold text-slate-900">Stops Registry</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">GPS waypoints</p>
                   </div>
                   <button
                     onClick={() => setShowStopModal(true)}
-                    className="p-2 bg-slate-900 hover:bg-slate-850 border border-slate-850 rounded-lg text-slate-300 hover:text-white transition-all"
-                    title="Add Stop Node"
+                    className="p-2 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl text-slate-700 hover:text-blue-600 shadow-sm transition-all cursor-pointer"
+                    title="Add Stop"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
 
-                <div className="p-4 bg-slate-900 border border-slate-850 rounded-2xl max-h-[500px] overflow-y-auto space-y-2">
+                <div className="p-3 bg-white border border-slate-200 rounded-2xl max-h-[500px] overflow-y-auto space-y-2 shadow-sm">
                   {stops.length === 0 ? (
-                    <div className="text-center text-xs text-slate-500 py-6 italic">No stop registers.</div>
+                    <div className="text-center text-xs text-slate-400 py-6">No stops registered.</div>
                   ) : (
                     stops.map(stop => (
-                      <div key={stop.id} className="p-3 bg-slate-950 border border-slate-850 rounded-xl flex justify-between items-center text-xs">
+                      <div key={stop.id} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex justify-between items-center text-xs">
                         <div>
-                          <div className="font-bold text-slate-200">{stop.stop_name}</div>
+                          <div className="font-bold text-slate-900">{stop.stop_name}</div>
                           <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
                             {stop.latitude.toFixed(4)}, {stop.longitude.toFixed(4)}
                           </div>
                         </div>
-                        <span className="text-[9px] bg-slate-850 text-slate-400 font-bold px-1.5 py-0.5 rounded">
-                          ID: #{stop.id}
+                        <span className="text-[10px] bg-white border border-slate-200 text-slate-500 font-bold px-2 py-0.5 rounded-full">
+                          #{stop.id}
                         </span>
                       </div>
                     ))
                   )}
                 </div>
               </div>
-
             </div>
           )}
 
-          {/* ==================== COMPLAINTS TAB CRUD ==================== */}
+          {/* COMPLAINTS TAB */}
           {activeTab === 'complaints' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div>
-                <h2 className="text-lg font-bold text-white">Commuter Issues Registry</h2>
-                <p className="text-xs text-slate-400 mt-1">Review commuter issues, delay logs, operational complaints, and submit resolutions</p>
+                <h2 className="text-xl font-extrabold text-slate-900">Passenger Feedback</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Review and resolve commuter complaints and reports</p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4">
+              <div className="grid grid-cols-1 gap-3">
                 {complaints.length === 0 ? (
-                  <div className="p-8 bg-slate-900 border border-slate-850 rounded-xl text-center text-xs text-slate-500 italic">No feedback tickets logged.</div>
+                  <div className="p-8 bg-white border border-slate-200 rounded-2xl text-center text-xs text-slate-400">No feedback tickets logged.</div>
                 ) : (
                   complaints.map(ticket => (
                     <div
                       key={ticket.id}
-                      className={`p-5 rounded-2xl bg-slate-900 border border-slate-850 shadow-md flex flex-col md:flex-row justify-between gap-6 transition-all ${
-                        ticket.status === 'resolved' ? 'opacity-65' : ''
+                      className={`p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between gap-4 transition-all ${
+                        ticket.status === 'resolved' ? 'opacity-70' : ''
                       }`}
                     >
                       <div className="space-y-2 flex-grow">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-xs font-bold text-white">Subject: {ticket.subject}</span>
-                          <span className={`text-[9px] font-bold px-2 py-0.5 rounded border ${
+                          <span className="text-sm font-bold text-slate-900">{ticket.subject}</span>
+                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
                             ticket.status === 'resolved'
-                              ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
-                              : 'bg-amber-950 text-amber-300 border-amber-800'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
                           }`}>
                             {ticket.status === 'resolved' ? 'RESOLVED' : 'PENDING'}
                           </span>
                           {ticket.bus_number && (
-                            <span className="text-[9px] bg-indigo-950 text-indigo-300 px-2 py-0.5 rounded border border-indigo-900 font-bold font-mono">
+                            <span className="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200 font-bold font-mono">
                               BUS {ticket.bus_number}
                             </span>
                           )}
                         </div>
 
-                        <p className="text-xs text-slate-400 font-light leading-relaxed max-w-3xl">
+                        <p className="text-xs text-slate-600 leading-relaxed max-w-3xl">
                           &ldquo;{ticket.description}&rdquo;
                         </p>
 
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500 pt-2 border-t border-slate-850">
-                          <div>Filer: <span className="font-bold text-slate-400">{ticket.passenger_name}</span></div>
-                          {ticket.email && <div>Email: <span className="text-indigo-400 font-medium">{ticket.email}</span></div>}
-                          {ticket.phone && <div>Phone: <span className="text-slate-400">{ticket.phone}</span></div>}
-                          <div>Reported: <span>{new Date(ticket.created_at).toLocaleString()}</span></div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500 pt-2 border-t border-slate-100">
+                          <div>By: <span className="font-semibold text-slate-700">{ticket.passenger_name}</span></div>
+                          {ticket.email && <div>Email: <span className="text-blue-600 font-medium">{ticket.email}</span></div>}
+                          {ticket.phone && <div>Phone: <span className="text-slate-700">{ticket.phone}</span></div>}
+                          <div>{new Date(ticket.created_at).toLocaleString()}</div>
                         </div>
                       </div>
 
@@ -998,7 +874,7 @@ export default function AdminPortal() {
                         <div className="flex items-center shrink-0">
                           <button
                             onClick={() => resolveComplaint(ticket.id)}
-                            className="flex items-center gap-1 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md shadow-emerald-950/40 transition-all"
+                            className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
                           >
                             <CheckCircle className="w-4 h-4" />
                             <span>Mark Resolved</span>
@@ -1015,250 +891,127 @@ export default function AdminPortal() {
         </main>
       </div>
 
-      {/* ==================== FORM DIALOGS / MODALS ==================== */}
-      
-      {/* 1. Add Bus Modal */}
+      {/* MODALS */}
       {showBusModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
-            <div className="px-6 py-4 bg-slate-800/50 border-b border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-sm text-white">Add Bus to Fleet</h3>
-              <button onClick={() => setShowBusModal(false)} className="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+              <h3 className="font-bold text-sm text-slate-900">Add Bus to Fleet</h3>
+              <button onClick={() => setShowBusModal(false)} className="text-slate-400 hover:text-slate-900 text-lg font-bold cursor-pointer">&times;</button>
             </div>
-            
             <form onSubmit={handleAddBus} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Bus Number (Registration ID) *</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newBus.bus_number}
-                  onChange={(e) => setNewBus({...newBus, bus_number: e.target.value})}
-                  placeholder="e.g. RJ-01-TA-1122"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Bus Number *</label>
+                <input type="text" required className={inputCls} value={newBus.bus_number} onChange={(e) => setNewBus({...newBus, bus_number: e.target.value})} placeholder="e.g. RJ-01-TA-1122" />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Commuter Seating Capacity *</label>
-                <input
-                  type="number"
-                  required
-                  min="5"
-                  max="120"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newBus.capacity}
-                  onChange={(e) => setNewBus({...newBus, capacity: parseInt(e.target.value)})}
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Seating Capacity *</label>
+                <input type="number" required min="5" max="120" className={inputCls} value={newBus.capacity} onChange={(e) => setNewBus({...newBus, capacity: parseInt(e.target.value)})} />
               </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBusModal(false)}
-                  className="px-4 py-2 border border-slate-800 bg-transparent hover:bg-slate-800 rounded-lg text-xs font-semibold text-slate-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
-                >
-                  Register Bus
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowBusModal(false)} className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+                <button type="submit" className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer">Register Bus</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* 2. Add Driver Modal */}
       {showDriverModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
-            <div className="px-6 py-4 bg-slate-800/50 border-b border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-sm text-white">Register Driver Account</h3>
-              <button onClick={() => setShowDriverModal(false)} className="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+              <h3 className="font-bold text-sm text-slate-900">Register Driver Account</h3>
+              <button onClick={() => setShowDriverModal(false)} className="text-slate-400 hover:text-slate-900 text-lg font-bold cursor-pointer">&times;</button>
             </div>
-            
             <form onSubmit={handleAddDriver} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Full Driver Name *</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newDriver.name}
-                  onChange={(e) => setNewDriver({...newDriver, name: e.target.value})}
-                  placeholder="e.g. Nikhil Nayak"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                <input type="text" required className={inputCls} value={newDriver.name} onChange={(e) => setNewDriver({...newDriver, name: e.target.value})} placeholder="e.g. Rahul Sharma" />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Unique Login Username *</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newDriver.username}
-                  onChange={(e) => setNewDriver({...newDriver, username: e.target.value})}
-                  placeholder="e.g. driver_nikhil"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Username / Email *</label>
+                <input type="text" required className={inputCls} value={newDriver.username} onChange={(e) => setNewDriver({...newDriver, username: e.target.value})} placeholder="e.g. driver_rahul" />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Temporary Security Password *</label>
-                <input
-                  type="password"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newDriver.password}
-                  onChange={(e) => setNewDriver({...newDriver, password: e.target.value})}
-                  placeholder="••••••••"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Temporary Password *</label>
+                <input type="password" required className={inputCls} value={newDriver.password} onChange={(e) => setNewDriver({...newDriver, password: e.target.value})} placeholder="••••••••" />
               </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDriverModal(false)}
-                  className="px-4 py-2 border border-slate-800 bg-transparent hover:bg-slate-800 rounded-lg text-xs font-semibold text-slate-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
-                >
-                  Create Driver Profile
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowDriverModal(false)} className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+                <button type="submit" className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer">Create Driver</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* 3. Add Stop Waypoint Modal */}
       {showStopModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150">
-            <div className="px-6 py-4 bg-slate-800/50 border-b border-slate-800 flex justify-between items-center">
-              <h3 className="font-bold text-sm text-white">Create Waypoint Node</h3>
-              <button onClick={() => setShowStopModal(false)} className="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
+              <h3 className="font-bold text-sm text-slate-900">Create Stop Waypoint</h3>
+              <button onClick={() => setShowStopModal(false)} className="text-slate-400 hover:text-slate-900 text-lg font-bold cursor-pointer">&times;</button>
             </div>
-            
             <form onSubmit={handleAddStop} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Stop Station Name *</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newStop.stop_name}
-                  onChange={(e) => setNewStop({...newStop, stop_name: e.target.value})}
-                  placeholder="e.g. Vaishali Nagar Crossroad"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Stop Name *</label>
+                <input type="text" required className={inputCls} value={newStop.stop_name} onChange={(e) => setNewStop({...newStop, stop_name: e.target.value})} placeholder="e.g. Vaishali Nagar Crossroad" />
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">Latitude coordinate *</label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                    value={newStop.latitude}
-                    onChange={(e) => setNewStop({...newStop, latitude: e.target.value})}
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Latitude *</label>
+                  <input type="number" step="0.000001" required className={inputCls} value={newStop.latitude} onChange={(e) => setNewStop({...newStop, latitude: e.target.value})} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">Longitude coordinate *</label>
-                  <input
-                    type="number"
-                    step="0.000001"
-                    required
-                    className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                    value={newStop.longitude}
-                    onChange={(e) => setNewStop({...newStop, longitude: e.target.value})}
-                  />
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Longitude *</label>
+                  <input type="number" step="0.000001" required className={inputCls} value={newStop.longitude} onChange={(e) => setNewStop({...newStop, longitude: e.target.value})} />
                 </div>
               </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowStopModal(false)}
-                  className="px-4 py-2 border border-slate-800 bg-transparent hover:bg-slate-800 rounded-lg text-xs font-semibold text-slate-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
-                >
-                  Publish Waypoint
-                </button>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowStopModal(false)} className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+                <button type="submit" className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer">Save Stop</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* 4. Create Route Modal */}
       {showRouteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-150 flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 bg-slate-800/50 border-b border-slate-800 flex justify-between items-center shrink-0">
-              <h3 className="font-bold text-sm text-white">Create New Route Schedule</h3>
-              <button onClick={() => setShowRouteModal(false)} className="text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex justify-between items-center shrink-0">
+              <h3 className="font-bold text-sm text-slate-900">Create Route Schedule</h3>
+              <button onClick={() => setShowRouteModal(false)} className="text-slate-400 hover:text-slate-900 text-lg font-bold cursor-pointer">&times;</button>
             </div>
-            
             <form onSubmit={handleAddRoute} className="p-6 space-y-4 overflow-y-auto flex-grow">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Route Name / Display Title *</label>
-                <input
-                  type="text"
-                  required
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newRoute.route_name}
-                  onChange={(e) => setNewRoute({...newRoute, route_name: e.target.value})}
-                  placeholder="e.g. Route 3: Bus Stand to Vaishali"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Route Name *</label>
+                <input type="text" required className={inputCls} value={newRoute.route_name} onChange={(e) => setNewRoute({...newRoute, route_name: e.target.value})} placeholder="e.g. Route 3: Bus Stand to Vaishali" />
               </div>
-
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Route description</label>
-                <input
-                  type="text"
-                  className="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 outline-none rounded-lg px-3 py-2 text-xs text-white"
-                  value={newRoute.description}
-                  onChange={(e) => setNewRoute({...newRoute, description: e.target.value})}
-                  placeholder="Summarize coordinates or frequency details..."
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+                <input type="text" className={inputCls} value={newRoute.description} onChange={(e) => setNewRoute({...newRoute, description: e.target.value})} placeholder="Optional summary..." />
               </div>
-
-              {/* Waypoints lists checklist */}
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-2">Assemble Stop Sequence (Click in ordered sequence) *</label>
-                <div className="grid grid-cols-2 gap-2 p-3 bg-slate-950 border border-slate-850 rounded-xl max-h-[160px] overflow-y-auto">
+                <label className="block text-xs font-semibold text-slate-700 mb-2">Select Stops in Order *</label>
+                <div className="grid grid-cols-2 gap-2 p-3 bg-slate-50 border border-slate-200 rounded-xl max-h-[160px] overflow-y-auto">
                   {stops.map(stop => {
                     const isChecked = newRoute.stops.includes(stop.id);
                     const orderNum = newRoute.stops.indexOf(stop.id) + 1;
-                    
                     return (
                       <div
                         key={stop.id}
                         onClick={() => toggleStopInRoute(stop.id)}
-                        className={`p-2.5 rounded-lg border text-left cursor-pointer transition-all flex items-center justify-between text-xs ${
+                        className={`p-2.5 rounded-xl border text-left cursor-pointer transition-all flex items-center justify-between text-xs ${
                           isChecked
-                            ? 'bg-indigo-950/40 border-indigo-700 text-white font-bold'
-                            : 'bg-slate-900 border-slate-850 text-slate-400 hover:bg-slate-800 hover:text-white'
+                            ? 'bg-blue-50 border-blue-400 text-blue-800 font-bold'
+                            : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                         }`}
                       >
                         <span className="truncate">{stop.stop_name}</span>
                         {isChecked && (
-                          <span className="w-5 h-5 rounded-full bg-indigo-600 border border-indigo-500/50 flex items-center justify-center text-[10px] text-white shrink-0">
+                          <span className="w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center text-[10px] text-white shrink-0">
                             {orderNum}
                           </span>
                         )}
@@ -1266,20 +1019,18 @@ export default function AdminPortal() {
                     );
                   })}
                 </div>
-                
-                {/* Chosen sequence order helper preview */}
                 {newRoute.stops.length > 0 && (
-                  <div className="mt-3.5 space-y-1.5">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold block">Configured order preview:</span>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs bg-slate-950/50 p-2.5 border border-slate-850 rounded-xl">
+                  <div className="mt-3 space-y-1.5">
+                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold block">Order preview:</span>
+                    <div className="flex flex-wrap items-center gap-1.5 bg-slate-50 p-2.5 border border-slate-200 rounded-xl">
                       {newRoute.stops.map((stopId, idx) => {
                         const stopObj = stops.find(s => s.id === stopId);
                         return (
                           <div key={stopId} className="flex items-center gap-1 text-[11px]">
-                            <span className="bg-indigo-950/80 text-indigo-300 font-semibold px-2 py-0.5 rounded border border-indigo-900/60">
+                            <span className="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded-lg border border-blue-200">
                               {idx + 1}. {stopObj ? stopObj.stop_name : `#${stopId}`}
                             </span>
-                            {idx < newRoute.stops.length - 1 && <span className="text-slate-700 font-bold">&rarr;</span>}
+                            {idx < newRoute.stops.length - 1 && <span className="text-slate-400 font-bold">&rarr;</span>}
                           </div>
                         );
                       })}
@@ -1287,27 +1038,14 @@ export default function AdminPortal() {
                   </div>
                 )}
               </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-850 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowRouteModal(false)}
-                  className="px-4 py-2 border border-slate-800 bg-transparent hover:bg-slate-800 rounded-lg text-xs font-semibold text-slate-400"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
-                >
-                  Assemble Route Path
-                </button>
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
+                <button type="button" onClick={() => setShowRouteModal(false)} className="px-4 py-2 border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-600 cursor-pointer">Cancel</button>
+                <button type="submit" className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer">Create Route</button>
               </div>
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 }

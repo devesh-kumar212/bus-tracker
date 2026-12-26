@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { 
   getAllActiveBusesWithLocations, 
@@ -10,35 +9,26 @@ import { searchPlacesWithNominatim, getRoutePOIs } from '../services/placeServic
 import { 
   Bus, 
   MapPin, 
-  Radio, 
   Clock, 
   User, 
-  Compass, 
   Navigation, 
   Search, 
   AlertCircle, 
-  CheckCircle2, 
   RefreshCw, 
-  ChevronRight,
-  Eye,
-  SlidersHorizontal,
   X,
   Zap,
   ShieldAlert,
-  Building2,
-  Train,
-  Hospital,
-  Store,
-  GraduationCap,
-  Map as MapIcon
+  Locate,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Layers,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 export default function PassengerDashboard() {
-  const navigate = useNavigate();
-
-  // State management
   const [buses, setBuses] = useState([]);
   const [selectedBusId, setSelectedBusId] = useState(null);
   const [selectedRouteInfo, setSelectedRouteInfo] = useState(null);
@@ -50,28 +40,27 @@ export default function PassengerDashboard() {
   const [passengerLocation, setPassengerLocation] = useState(null);
   const [locationError, setLocationError] = useState(null);
   const [lastSyncTime, setLastSyncTime] = useState(new Date());
-  const [mapType, setMapType] = useState('street'); // 'street' | 'satellite'
+  const [mapType, setMapType] = useState('street');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileExpanded, setMobileExpanded] = useState(true);
 
-  // Nominatim Place Search State
   const [placeSearchQuery, setPlaceSearchQuery] = useState('');
   const [placeSearchResults, setPlaceSearchResults] = useState([]);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
 
-  // Leaflet map, polyline, tile layers and markers refs
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const tileLayerRef = useRef(null);
   const labelsLayerRef = useRef(null);
-  const routePolylineRef = useRef(null); // Leaflet Polyline layer for road route
-  const busMarkersRef = useRef(new Map()); // Map of driver_id -> Leaflet Marker
-  const passengerMarkerRef = useRef(null); // Leaflet Marker for passenger
-  const stopMarkersRef = useRef([]); // Leaflet Markers for Bus Stops
-  const poiMarkersRef = useRef([]); // Leaflet Markers for Category POIs
-  const searchMarkersRef = useRef([]); // Leaflet Markers for Nominatim search
+  const routePolylineRef = useRef(null);
+  const busMarkersRef = useRef(new Map());
+  const passengerMarkerRef = useRef(null);
+  const stopMarkersRef = useRef([]);
+  const poiMarkersRef = useRef([]);
+  const searchMarkersRef = useRef([]);
   const watchLocationIdRef = useRef(null);
   const realtimeUnsubRef = useRef(null);
 
-  // Helper function to calculate relative time string (e.g. "5 seconds ago")
   const getRelativeTime = (timestamp) => {
     if (!timestamp) return 'Never';
     const seconds = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 1000));
@@ -83,7 +72,6 @@ export default function PassengerDashboard() {
     return `${hours} hr ago`;
   };
 
-  // Clear stop and POI markers helper
   const clearMapPOIsAndStops = () => {
     stopMarkersRef.current.forEach(m => m.remove());
     stopMarkersRef.current = [];
@@ -102,9 +90,7 @@ export default function PassengerDashboard() {
     clearMapPOIsAndStops();
     setSelectedRouteStops([]);
     if (routePolylineRef.current) {
-      try {
-        routePolylineRef.current.remove();
-      } catch (e) {}
+      try { routePolylineRef.current.remove(); } catch (e) {}
       routePolylineRef.current = null;
     }
     setSelectedRouteInfo(null);
@@ -113,7 +99,6 @@ export default function PassengerDashboard() {
 
   const handleClearSelectedBus = handleDeselectBus;
 
-  // Handler: Select bus, center map, load road polyline, render POIs and ordered bus stops
   const handleSelectBus = async (bus) => {
     if (!bus) return;
     if (selectedBusId === bus.driver_id) {
@@ -124,7 +109,6 @@ export default function PassengerDashboard() {
     setSelectedBusId(bus.driver_id);
     clearMapPOIsAndStops();
     
-    // Center map on bus position if valid coordinates
     if (bus.latitude !== null && bus.longitude !== null && mapInstanceRef.current) {
       mapInstanceRef.current.setView([bus.latitude, bus.longitude], 15, { animate: true });
       const marker = busMarkersRef.current.get(bus.driver_id);
@@ -133,7 +117,6 @@ export default function PassengerDashboard() {
       }
     }
 
-    // Clean up previous route polyline
     if (routePolylineRef.current) {
       try { routePolylineRef.current.remove(); } catch (e) {}
       routePolylineRef.current = null;
@@ -143,81 +126,78 @@ export default function PassengerDashboard() {
 
     if (!bus.route) return;
 
-    // Load ordered bus stops for route timeline card
     const routeStops = getRouteStops(bus.route);
     setSelectedRouteStops(routeStops);
 
     const map = mapInstanceRef.current;
     if (map) {
-      // 1. Render Bus Stops Markers (📍)
       routeStops.forEach(stop => {
         const stopIcon = L.divIcon({
           className: `custom-stop-marker-${stop.id}`,
           html: `
             <div style="position: relative; display: flex; align-items: center; justify-content: center;">
               <div style="
-                background: linear-gradient(135deg, #4f46e5, #1e1b4b);
-                color: #ffffff;
-                width: 28px;
-                height: 28px;
+                background: #ffffff;
+                color: #2563eb;
+                width: 24px;
+                height: 24px;
                 border-radius: 50%;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 0 12px rgba(99, 102, 241, 0.6);
-                border: 2px solid #ffffff;
-                font-size: 13px;
+                box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+                border: 3px solid #2563eb;
+                font-size: 10px;
+                font-weight: 800;
               ">
-                📍
+                ${stop.stop_order}
               </div>
               <div style="
                 position: absolute;
-                top: 30px;
+                top: 28px;
                 white-space: nowrap;
-                background: rgba(15, 23, 42, 0.95);
-                color: #818cf8;
-                border: 1px solid #3730a3;
-                padding: 1px 6px;
-                border-radius: 6px;
-                font-size: 9px;
-                font-weight: 800;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+                background: #ffffff;
+                color: #0f172a;
+                border: 1px solid #cbd5e1;
+                padding: 2px 7px;
+                border-radius: 7px;
+                font-size: 10px;
+                font-weight: 700;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
               ">
-                ${stop.stop_order}. ${stop.name}
+                ${stop.name}
               </div>
             </div>
           `,
-          iconSize: [28, 28],
-          iconAnchor: [14, 14]
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
         });
 
         const marker = L.marker([stop.latitude, stop.longitude], { icon: stopIcon })
           .addTo(map)
-          .bindPopup(`<div style="font-family: ui-sans-serif, system-ui, sans-serif; padding: 4px;"><strong style="color: #818cf8; font-size: 13px;">📍 Bus Stop ${stop.stop_order}</strong><p style="color: #f8fafc; font-size: 12px; margin-top: 2px;">${stop.name}</p></div>`);
+          .bindPopup(`<div style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 4px;"><strong style="color: #2563eb; font-size: 13px;">Stop ${stop.stop_order}</strong><p style="color: #0f172a; font-size: 12px; font-weight: 600; margin-top: 2px;">${stop.name}</p></div>`);
 
         stopMarkersRef.current.push(marker);
       });
 
-      // 2. Render Route Category POIs (🏫 Colleges, 🏥 Hospitals, 🚉 Stations, 🏪 Markets)
       const pois = getRoutePOIs(bus.route);
       pois.forEach(poi => {
-        const poiColor = poi.category === 'college' ? '#10b981' : poi.category === 'hospital' ? '#f43f5e' : poi.category === 'station' ? '#f59e0b' : '#a855f7';
+        const poiColor = poi.category === 'college' ? '#059669' : poi.category === 'hospital' ? '#e11d48' : poi.category === 'station' ? '#d97706' : '#7c3aed';
         const poiIcon = L.divIcon({
           className: `custom-poi-marker-${poi.id}`,
           html: `
             <div style="position: relative; display: flex; align-items: center; justify-content: center;">
               <div style="
-                background: linear-gradient(135deg, ${poiColor}, #0f172a);
-                color: #ffffff;
-                width: 32px;
-                height: 32px;
+                background: #ffffff;
+                width: 30px;
+                height: 30px;
                 border-radius: 50%;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 0 14px ${poiColor};
-                border: 2px solid #ffffff;
-                font-size: 15px;
+                box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+                border: 2.5px solid ${poiColor};
+                font-size: 14px;
               ">
                 ${poi.icon || '🏢'}
               </div>
@@ -225,26 +205,26 @@ export default function PassengerDashboard() {
                 position: absolute;
                 bottom: 34px;
                 white-space: nowrap;
-                background: rgba(15, 23, 42, 0.95);
-                color: #f8fafc;
+                background: #ffffff;
+                color: #0f172a;
                 border: 1px solid ${poiColor};
                 padding: 1px 6px;
                 border-radius: 6px;
                 font-size: 9px;
-                font-weight: 800;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+                font-weight: 700;
+                box-shadow: 0 3px 10px rgba(15,23,42,0.14);
               ">
                 ${poi.name}
               </div>
             </div>
           `,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16]
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
         });
 
         const marker = L.marker([poi.latitude, poi.longitude], { icon: poiIcon })
           .addTo(map)
-          .bindPopup(`<div style="font-family: ui-sans-serif, system-ui, sans-serif; padding: 4px;"><strong style="color: ${poiColor}; font-size: 13px;">${poi.icon || '🏢'} ${poi.name}</strong><p style="color: #94a3b8; font-size: 11px; margin-top: 2px; text-transform: uppercase;">${poi.category}</p></div>`);
+          .bindPopup(`<div style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 4px;"><strong style="color: ${poiColor}; font-size: 13px;">${poi.icon || '🏢'} ${poi.name}</strong><p style="color: #64748b; font-size: 11px; margin-top: 2px; text-transform: uppercase;">${poi.category}</p></div>`);
 
         poiMarkersRef.current.push(marker);
       });
@@ -252,24 +232,20 @@ export default function PassengerDashboard() {
 
     setLoadingRoute(true);
     try {
-      // Fetch road route geometry from OpenRouteService
       const routeRes = await fetchRoadRoute({ routeName: bus.route });
 
       if (routeRes.success && Array.isArray(routeRes.polyline) && routeRes.polyline.length > 1) {
         if (map) {
-          // Render cyan road-following polyline
           const polyline = L.polyline(routeRes.polyline, {
-            color: '#06b6d4',
-            weight: 5,
-            opacity: 0.85,
+            color: '#2563eb',
+            weight: 6,
+            opacity: 0.9,
             lineCap: 'round',
             lineJoin: 'round'
           }).addTo(map);
 
           routePolylineRef.current = polyline;
-
-          // Fit map bounds to show full route path with padding
-          map.fitBounds(polyline.getBounds(), { padding: [40, 40], maxZoom: 16 });
+          map.fitBounds(polyline.getBounds(), { paddingTopLeft: [window.innerWidth >= 1024 && sidebarOpen ? 400 : 40, 80], paddingBottomRight: [40, 120], maxZoom: 16 });
         }
 
         setSelectedRouteInfo({
@@ -288,7 +264,6 @@ export default function PassengerDashboard() {
     }
   };
 
-  // Handler: "Locate Me" button to center map on passenger's location or Ajmer City Center
   const handleLocateMe = () => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -308,16 +283,13 @@ export default function PassengerDashboard() {
             map.setView([26.4696, 74.6447], 14, { animate: true });
           }
         },
-        () => {
-          map.setView([26.4696, 74.6447], 14, { animate: true });
-        }
+        () => map.setView([26.4696, 74.6447], 14, { animate: true })
       );
     } else {
       map.setView([26.4696, 74.6447], 14, { animate: true });
     }
   };
 
-  // Handler: Nominatim Place Search
   const handleSearchPlaces = async (e) => {
     if (e) e.preventDefault();
     if (!placeSearchQuery.trim()) return;
@@ -340,7 +312,7 @@ export default function PassengerDashboard() {
             html: `
               <div style="position: relative; display: flex; align-items: center; justify-content: center;">
                 <div style="
-                  background: linear-gradient(135deg, #e11d48, #0f172a);
+                  background: #e11d48;
                   color: #ffffff;
                   width: 30px;
                   height: 30px;
@@ -348,23 +320,24 @@ export default function PassengerDashboard() {
                   display: flex;
                   align-items: center;
                   justify-content: center;
-                  box-shadow: 0 0 14px #e11d48;
-                  border: 2px solid #ffffff;
-                  font-size: 14px;
+                  box-shadow: 0 4px 12px rgba(225, 29, 72, 0.45);
+                  border: 2.5px solid #ffffff;
+                  font-size: 13px;
                 ">
                   📍
                 </div>
                 <div style="
                   position: absolute;
-                  bottom: 32px;
+                  bottom: 34px;
                   white-space: nowrap;
-                  background: #0f172a;
-                  color: #f8fafc;
-                  border: 1px solid #e11d48;
-                  padding: 2px 6px;
+                  background: #ffffff;
+                  color: #0f172a;
+                  border: 1px solid #fda4af;
+                  padding: 2px 7px;
                   border-radius: 6px;
-                  font-size: 9px;
-                  font-weight: 800;
+                  font-size: 10px;
+                  font-weight: 700;
+                  box-shadow: 0 4px 12px rgba(15,23,42,0.14);
                 ">
                   ${place.name}
                 </div>
@@ -376,13 +349,13 @@ export default function PassengerDashboard() {
 
           const marker = L.marker([place.latitude, place.longitude], { icon: poiIcon })
             .addTo(map)
-            .bindPopup(`<div style="font-family: ui-sans-serif, system-ui, sans-serif; padding: 4px;"><strong style="color: #f43f5e; font-size: 13px;">📍 ${place.name}</strong><p style="color: #cbd5e1; font-size: 11px; margin-top: 2px;">${place.fullName}</p></div>`);
+            .bindPopup(`<div style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 4px;"><strong style="color: #e11d48; font-size: 13px;">${place.name}</strong><p style="color: #475569; font-size: 11px; margin-top: 2px;">${place.fullName}</p></div>`);
 
           searchMarkersRef.current.push(marker);
         });
 
         if (bounds.length > 0) {
-          map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+          map.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
         }
       }
     } catch (err) {
@@ -392,7 +365,6 @@ export default function PassengerDashboard() {
     }
   };
 
-  // 1. Initial Load & Periodic Bus Data Fetching
   const fetchBusesData = async () => {
     try {
       const activeBuses = await getAllActiveBusesWithLocations();
@@ -407,16 +379,8 @@ export default function PassengerDashboard() {
 
   useEffect(() => {
     fetchBusesData();
-
-    // 3-second polling fallback to guarantee real-time updates across browsers/tabs
-    const pollInterval = setInterval(() => {
-      fetchBusesData();
-    }, 3000);
-
-    // Subscribe to Supabase Realtime postgres_changes across bus_locations and drivers
-    realtimeUnsubRef.current = subscribeToAllBusLocationsRealtime(() => {
-      fetchBusesData();
-    });
+    const pollInterval = setInterval(() => fetchBusesData(), 3000);
+    realtimeUnsubRef.current = subscribeToAllBusLocationsRealtime(() => fetchBusesData());
 
     return () => {
       clearInterval(pollInterval);
@@ -427,26 +391,19 @@ export default function PassengerDashboard() {
     };
   }, []);
 
-  // 2. Initialize Leaflet Map Instance ONCE
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-    // Default center on Ajmer city [26.4696, 74.6447]
     const map = L.map(mapContainerRef.current, {
       zoomControl: false,
       scrollWheelZoom: true
     }).setView([26.4696, 74.6447], 13);
 
-    // Custom zoom control position (top right)
-    L.control.zoom({ position: 'topright' }).addTo(map);
-
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     mapInstanceRef.current = map;
 
-    // Invalidate map size after DOM mount to guarantee proper sizing
     setTimeout(() => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.invalidateSize();
-      }
+      if (mapInstanceRef.current) mapInstanceRef.current.invalidateSize();
     }, 250);
 
     return () => {
@@ -457,12 +414,10 @@ export default function PassengerDashboard() {
     };
   }, []);
 
-  // 2b. Dynamic Tile Layer Switching (Street vs Satellite View)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    // Clean up existing tile layers
     if (tileLayerRef.current) {
       try { map.removeLayer(tileLayerRef.current); } catch (e) {}
     }
@@ -471,43 +426,30 @@ export default function PassengerDashboard() {
     }
 
     if (mapType === 'satellite') {
-      // Esri World Imagery Satellite Tiles
-      const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      tileLayerRef.current = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
-        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and GIS User Community'
+        attribution: 'Tiles &copy; Esri'
       }).addTo(map);
-
-      // Esri Reference Labels Overlay
-      const labelLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+      labelsLayerRef.current = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19,
         attribution: ''
       }).addTo(map);
-
-      tileLayerRef.current = satLayer;
-      labelsLayerRef.current = labelLayer;
     } else {
-      // OpenStreetMap Standard Tiles
-      const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      tileLayerRef.current = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
-
-      tileLayerRef.current = streetLayer;
       labelsLayerRef.current = null;
     }
   }, [mapType]);
 
-  // 3. Browser Geolocation for Passenger Location ("📍 YOU ARE HERE")
   useEffect(() => {
     if (!navigator.geolocation) {
       setLocationError('Geolocation is not supported by your browser.');
       return;
     }
-
-    // Helper to validate realistic coordinates (India / Rajasthan area)
     const isValidCoord = (lat, lng) => typeof lat === 'number' && typeof lng === 'number' && lat > 20 && lat < 35 && lng > 70 && lng < 88;
 
-    // Request initial position
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
@@ -517,15 +459,14 @@ export default function PassengerDashboard() {
         }
       },
       (err) => {
-        let msg = 'Location access denied. You can still view buses.';
-        if (err.code === err.POSITION_UNAVAILABLE) msg = 'Location unavailable. You can still view buses.';
-        if (err.code === err.TIMEOUT) msg = 'Location request timed out. You can still view buses.';
+        let msg = 'Location access denied. You can still view live buses.';
+        if (err.code === err.POSITION_UNAVAILABLE) msg = 'Location unavailable. You can still view live buses.';
+        if (err.code === err.TIMEOUT) msg = 'Location request timed out. You can still view live buses.';
         setLocationError(msg);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
     );
 
-    // Continuous watchPosition for passenger moving locally
     watchLocationIdRef.current = navigator.geolocation.watchPosition(
       (pos) => {
         const { latitude, longitude } = pos.coords;
@@ -536,7 +477,7 @@ export default function PassengerDashboard() {
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
-          setLocationError('Location access denied. You can still view buses.');
+          setLocationError('Location access denied. You can still view live buses.');
         }
       },
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 }
@@ -550,7 +491,6 @@ export default function PassengerDashboard() {
     };
   }, []);
 
-  // 4. Update Passenger Location Marker on Leaflet Map
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !passengerLocation) return;
@@ -558,62 +498,37 @@ export default function PassengerDashboard() {
     const passengerIcon = L.divIcon({
       className: 'passenger-location-marker',
       html: `
-        <div style="position: relative; display: flex; items-center; justify-content: center;">
+        <div style="position: relative; display: flex; align-items: center; justify-content: center;">
           <div style="
             position: absolute;
-            width: 36px;
-            height: 36px;
-            background: rgba(59, 130, 246, 0.35);
+            width: 34px;
+            height: 34px;
+            background: rgba(37, 99, 235, 0.25);
             border-radius: 50%;
             animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
           "></div>
           <div style="
-            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-            width: 24px;
-            height: 24px;
+            background: #2563eb;
+            width: 16px;
+            height: 16px;
             border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 0 16px rgba(59, 130, 246, 0.8);
-            border: 3px solid #ffffff;
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: bold;
-          ">
-            📍
-          </div>
-          <div style="
-            position: absolute;
-            top: -24px;
-            white-space: nowrap;
-            background: #1e293b;
-            color: #60a5fa;
-            border: 1px solid #3b82f6;
-            padding: 2px 8px;
-            border-radius: 9999px;
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-          ">
-            YOU ARE HERE
-          </div>
+            box-shadow: 0 0 0 4px #ffffff, 0 3px 10px rgba(37, 99, 235, 0.45);
+          "></div>
         </div>
       `,
-      iconSize: [24, 24],
-      iconAnchor: [12, 12]
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
     });
 
     if (!passengerMarkerRef.current) {
-      const marker = L.marker([passengerLocation.lat, passengerLocation.lng], { icon: passengerIcon }).addTo(map);
-      passengerMarkerRef.current = marker;
+      passengerMarkerRef.current = L.marker([passengerLocation.lat, passengerLocation.lng], { icon: passengerIcon })
+        .addTo(map)
+        .bindPopup('<div style="font-family: Plus Jakarta Sans, sans-serif; font-weight: 700; font-size: 12px; color: #2563eb;">You are here</div>');
     } else {
       passengerMarkerRef.current.setLatLng([passengerLocation.lat, passengerLocation.lng]);
     }
   }, [passengerLocation]);
 
-  // 5. Update Bus Markers on Leaflet Map (Only ONLINE / LIVE buses are shown on the map)
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
@@ -621,15 +536,11 @@ export default function PassengerDashboard() {
     const currentMarkers = busMarkersRef.current;
     const activeDriverIds = new Set();
 
-    // Filter to active buses with valid coordinates
     const onlineBuses = buses.filter(bus => bus.latitude !== null && bus.longitude !== null && bus.status_code !== 'UNAVAILABLE');
-
-    // If a specific bus/route is selected by passenger, show ONLY that selected bus on the map
     const busesToDisplay = selectedBusId 
       ? onlineBuses.filter(bus => bus.driver_id === selectedBusId || bus.id === selectedBusId || bus.user_id === selectedBusId)
       : onlineBuses;
 
-    // Handle coordinate offset for overlapping buses so all markers remain distinctly visible
     const processedBuses = busesToDisplay.map((bus, idx) => {
       let lat = bus.latitude;
       let lng = bus.longitude;
@@ -640,12 +551,10 @@ export default function PassengerDashboard() {
         Math.abs(prev.latitude - lat) < 0.0003 &&
         Math.abs(prev.longitude - lng) < 0.0003
       );
-
       if (isDuplicate) {
-        lat += (idx * 0.00035);
-        lng += (idx * 0.00035);
+        lat += idx * 0.00035;
+        lng += idx * 0.00035;
       }
-
       return { ...bus, displayLat: lat, displayLng: lng };
     }).filter(Boolean);
 
@@ -654,120 +563,112 @@ export default function PassengerDashboard() {
 
       const isLive = bus.status_code === 'LIVE';
       const badgeBg = isLive ? '#10b981' : '#f59e0b';
-      const badgeGlow = isLive ? 'rgba(16, 185, 129, 0.6)' : 'rgba(245, 158, 11, 0.5)';
+      const badgeBorder = isLive ? '#059669' : '#d97706';
 
-      // Custom HTML Bus Icon
       const busIcon = L.divIcon({
         className: `bus-marker-${bus.driver_id}`,
         html: `
           <div style="position: relative; cursor: pointer;">
             <div style="
-              background: linear-gradient(135deg, ${badgeBg}, #0f172a);
-              width: 44px;
-              height: 44px;
+              background: ${badgeBg};
+              width: 42px;
+              height: 42px;
               border-radius: 50%;
               display: flex;
               align-items: center;
               justify-content: center;
-              box-shadow: 0 0 20px ${badgeGlow};
+              box-shadow: 0 6px 18px rgba(15, 23, 42, 0.28);
               border: 3px solid #ffffff;
-              font-size: 22px;
-              transition: transform 0.2s ease;
+              font-size: 20px;
             ">
               🚌
             </div>
             <div style="
               position: absolute;
               bottom: -6px;
-              right: -4px;
-              background: ${badgeBg};
+              left: 50%;
+              transform: translateX(-50%);
+              background: #0f172a;
               color: #ffffff;
-              font-size: 8px;
-              font-weight: 900;
-              padding: 1px 5px;
-              border-radius: 6px;
-              border: 1px solid #ffffff;
-              text-transform: uppercase;
+              font-size: 9px;
+              font-weight: 800;
+              padding: 1px 6px;
+              border-radius: 999px;
+              border: 1.5px solid #ffffff;
+              white-space: nowrap;
+              box-shadow: 0 2px 6px rgba(15,23,42,0.25);
             ">
-              ${isLive ? 'LIVE' : 'STALE'}
+              ${bus.bus_number}
             </div>
           </div>
         `,
-        iconSize: [44, 44],
-        iconAnchor: [20, 20]
+        iconSize: [42, 42],
+        iconAnchor: [21, 21]
       });
 
-      // HTML Popup content
-      const busPlate = bus.busNumber || (bus.driver_id === 'devesh' ? 'RJ-01-GB-5566' : 'RJ-14-PB-4455');
+      const busPlate = bus.busNumber || bus.bus_number;
       const busSpeed = bus.speed || (isLive ? 34 : 0);
       const busEta = bus.eta || (isLive ? '8 min' : 'N/A');
 
       const popupHtml = `
-        <div style="font-family: ui-sans-serif, system-ui, sans-serif; padding: 6px; min-width: 220px; color: #f8fafc;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #334155; padding-bottom: 6px;">
+        <div style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif; padding: 4px; min-width: 220px; color: #0f172a;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
             <div>
-              <span style="font-weight: 900; font-size: 15px; color: #f8fafc; display: block; line-height: 1.2;">Bus ${bus.bus_number}</span>
-              <span style="font-size: 10px; font-weight: 800; color: #38bdf8; letter-spacing: 0.5px;">${busPlate}</span>
+              <span style="font-weight: 800; font-size: 15px; color: #0f172a; display: block; line-height: 1.2;">Bus ${bus.bus_number}</span>
+              <span style="font-size: 10px; font-weight: 700; color: #2563eb;">${busPlate}</span>
             </div>
             <span style="
               font-size: 10px;
               font-weight: 800;
-              padding: 3px 8px;
-              border-radius: 8px;
-              background: ${isLive ? '#064e3b' : '#78350f'};
-              color: ${isLive ? '#6ee7b7' : '#fde68a'};
-              border: 1px solid ${isLive ? '#059669' : '#d97706'};
+              padding: 2px 8px;
+              border-radius: 999px;
+              background: ${isLive ? '#ecfdf5' : '#fffbeb'};
+              color: ${isLive ? '#047857' : '#b45309'};
+              border: 1px solid ${badgeBorder};
             ">
-              ${bus.status_label}
+              ${isLive ? 'LIVE' : 'STALE'}
             </span>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px;">
-            <div style="background: #0f172a; padding: 5px 8px; border-radius: 8px; border: 1px solid #1e293b;">
-              <span style="font-size: 8px; color: #64748b; font-weight: 900; display: block; letter-spacing: 0.5px;">SPEED</span>
-              <span style="font-size: 12px; font-weight: 900; color: #10b981;">⚡ ${busSpeed} km/h</span>
+            <div style="background: #f8fafc; padding: 6px 8px; border-radius: 10px; border: 1px solid #e2e8f0;">
+              <span style="font-size: 9px; color: #64748b; font-weight: 700; display: block;">SPEED</span>
+              <span style="font-size: 12px; font-weight: 800; color: #059669;">${busSpeed} km/h</span>
             </div>
-            <div style="background: #0f172a; padding: 5px 8px; border-radius: 8px; border: 1px solid #1e293b;">
-              <span style="font-size: 8px; color: #64748b; font-weight: 900; display: block; letter-spacing: 0.5px;">EST. ARRIVAL</span>
-              <span style="font-size: 12px; font-weight: 900; color: #06b6d4;">⏱️ ${busEta}</span>
+            <div style="background: #f8fafc; padding: 6px 8px; border-radius: 10px; border: 1px solid #e2e8f0;">
+              <span style="font-size: 9px; color: #64748b; font-weight: 700; display: block;">ETA</span>
+              <span style="font-size: 12px; font-weight: 800; color: #2563eb;">${busEta}</span>
             </div>
           </div>
 
-          <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 4px;">
-            <strong style="color: #94a3b8;">Route:</strong> ${bus.route}
+          <div style="font-size: 11px; color: #334155; margin-bottom: 3px;">
+            <strong style="color: #64748b;">Route:</strong> ${bus.route}
           </div>
-          <div style="font-size: 11px; color: #cbd5e1; margin-bottom: 8px;">
-            <strong style="color: #94a3b8;">Driver:</strong> ${bus.name || 'Assigned Driver'}
+          <div style="font-size: 11px; color: #334155; margin-bottom: 6px;">
+            <strong style="color: #64748b;">Driver:</strong> ${bus.name || 'Assigned Driver'}
           </div>
 
-          <div style="font-size: 10px; color: #64748b; font-family: monospace; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #1e293b; padding-top: 6px;">
-            <span>Last Updated:</span>
-            <strong style="color: #38bdf8;">${getRelativeTime(bus.updated_at)}</strong>
+          <div style="font-size: 10px; color: #64748b; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 6px;">
+            <span>Last Updated</span>
+            <strong style="color: #0f172a;">${getRelativeTime(bus.updated_at)}</strong>
           </div>
         </div>
       `;
 
       if (currentMarkers.has(bus.driver_id)) {
-        // Smoothly update position of EXISTING marker instance without recreating marker
         const marker = currentMarkers.get(bus.driver_id);
         marker.setLatLng([bus.displayLat, bus.displayLng]);
         marker.setIcon(busIcon);
         marker.setPopupContent(popupHtml);
       } else {
-        // Create NEW marker instance
         const marker = L.marker([bus.displayLat, bus.displayLng], { icon: busIcon })
           .addTo(map)
           .bindPopup(popupHtml);
-
-        marker.on('click', () => {
-          handleSelectBus(bus);
-        });
-
+        marker.on('click', () => handleSelectBus(bus));
         currentMarkers.set(bus.driver_id, marker);
       }
     });
 
-    // Clean up markers for drivers that are offline, unselected, or no longer active
     currentMarkers.forEach((marker, driverId) => {
       if (!activeDriverIds.has(driverId)) {
         marker.remove();
@@ -776,7 +677,6 @@ export default function PassengerDashboard() {
     });
   }, [buses, selectedBusId]);
 
-  // Filtered buses list based on search query
   const filteredBuses = buses.filter(b => 
     b.bus_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     b.route?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -786,151 +686,249 @@ export default function PassengerDashboard() {
   const activeCount = buses.filter(b => b.status_code === 'LIVE').length;
   const selectedBus = buses.find(b => b.driver_id === selectedBusId);
 
-  return (
-    <div className="min-h-screen bg-[#080c14] text-zinc-100 flex flex-col justify-between overflow-x-hidden font-sans relative">
-      
-      {/* Background glow meshes */}
-      <div className="absolute top-[10%] left-[5%] w-[45%] h-[45%] bg-emerald-500/10 rounded-full blur-[160px] pointer-events-none z-0"></div>
-      <div className="absolute bottom-[10%] right-[5%] w-[45%] h-[45%] bg-teal-500/10 rounded-full blur-[160px] pointer-events-none z-0"></div>
+  const renderStatusPill = (bus) => {
+    if (bus.status_code === 'LIVE') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          LIVE
+        </span>
+      );
+    }
+    if (bus.status_code === 'STALE') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+          STALE
+        </span>
+      );
+    }
+    if (bus.latitude !== null) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+          OFFLINE
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">
+        NO GPS
+      </span>
+    );
+  };
 
+  return (
+    <div className="h-screen w-screen flex flex-col bg-slate-100 text-slate-900 overflow-hidden font-sans">
       <Navbar />
 
-      <main className="flex-grow flex flex-col pt-20 sm:pt-24 pb-6 sm:pb-8 px-3 sm:px-6 z-10 w-full max-w-7xl mx-auto">
+      {/* Full-Viewport Map Workspace */}
+      <div className="relative flex-1 w-full mt-16 overflow-hidden">
         
-        {/* Top Public Header Banner */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 sm:mb-6 bg-zinc-900/60 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-4 sm:p-5 shadow-2xl relative overflow-hidden">
-          <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-500"></div>
+        {/* Background Interactive Leaflet Map */}
+        <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0"></div>
 
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase text-emerald-400 tracking-widest mb-1">
-              <Radio className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-              <span>Public Live Bus Telemetry</span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-[9px] font-bold text-emerald-300">
-                No Auth Required
-              </span>
-            </div>
-            <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-3">
-              <span>🚌 Passenger Live Tracker</span>
-            </h1>
+        {/* FLOATING TOP-RIGHT CONTROLS (Search + Layer + Locate Me + Sync) */}
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 z-[900] flex flex-wrap items-center justify-end gap-2 max-w-[calc(100%-1.5rem)] lg:max-w-[calc(100%-410px)] pointer-events-none">
+          
+          {/* Place Search Bar */}
+          <form onSubmit={handleSearchPlaces} className="pointer-events-auto surface-card flex items-center gap-2 rounded-2xl px-3.5 py-2">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search place, stop..."
+              value={placeSearchQuery}
+              onChange={(e) => setPlaceSearchQuery(e.target.value)}
+              className="bg-transparent text-xs font-medium text-slate-900 placeholder-slate-400 outline-none w-32 sm:w-44"
+            />
+            {placeSearchQuery && (
+              <button
+                type="button"
+                onClick={() => { setPlaceSearchQuery(''); clearSearchMarkers(); }}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                title="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button type="submit" disabled={searchingPlaces} className="text-blue-600 hover:text-blue-700 font-bold text-xs cursor-pointer">
+              {searchingPlaces ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : 'Go'}
+            </button>
+          </form>
+
+          {/* Street / Satellite Switcher */}
+          <div className="pointer-events-auto surface-card rounded-2xl p-1 flex items-center gap-0.5">
+            <button
+              onClick={() => setMapType('street')}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                mapType === 'street' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Map</span>
+            </button>
+            <button
+              onClick={() => setMapType('satellite')}
+              className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                mapType === 'satellite' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              Satellite
+            </button>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Live Count Pill */}
-            <div className="px-3.5 py-2 bg-emerald-950/70 border border-emerald-500/40 rounded-2xl flex items-center gap-2 text-xs font-bold text-emerald-300 shadow-lg">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <span>{activeCount} Active Buses Live</span>
-            </div>
+          {/* Locate Me Button */}
+          <button
+            onClick={handleLocateMe}
+            className="pointer-events-auto surface-card hover:bg-slate-50 text-slate-800 rounded-2xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+            title="Center on my location"
+          >
+            <Locate className="w-4 h-4 text-blue-600" />
+            <span className="hidden sm:inline">Locate</span>
+          </button>
 
-            {/* Sync Refresh Button */}
-            <button
-              onClick={fetchBusesData}
-              className="p-2.5 bg-zinc-800/80 hover:bg-zinc-700 text-zinc-300 rounded-2xl border border-zinc-700/60 transition-all text-xs font-bold flex items-center gap-2 cursor-pointer"
-              title="Refresh Live Data"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
-              <span className="hidden sm:inline">Sync</span>
-            </button>
+          {/* Realtime Badge */}
+          <div className="pointer-events-auto surface-card hidden xl:flex items-center gap-1.5 rounded-2xl px-3 py-2 text-[11px] font-bold text-emerald-700">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Live</span>
           </div>
         </div>
 
-        {/* Location Notice Banner (If Permission Denied / Info) */}
+        {/* Location Notice Toast */}
         {locationError && (
-          <div className="mb-6 p-4 rounded-2xl bg-amber-950/40 border border-amber-800/60 text-amber-200 text-xs font-semibold flex items-center justify-between gap-3 shadow-lg backdrop-blur-md">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="w-4.5 h-4.5 text-amber-400 shrink-0" />
-              <span>{locationError}</span>
-            </div>
-            <button
-              onClick={handleLocateMe}
-              className="px-3 py-1 bg-amber-900/60 hover:bg-amber-800 border border-amber-700 text-amber-100 rounded-xl text-[11px] font-bold transition-all cursor-pointer shrink-0"
-            >
-              Retry Location
-            </button>
+          <div className="absolute top-16 right-3 sm:right-4 z-[890] max-w-xs surface-card rounded-2xl px-3.5 py-2.5 border-amber-200 bg-amber-50/95 text-amber-800 text-[11px] font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span className="leading-snug">{locationError}</span>
           </div>
         )}
 
-        {/* Main Dashboard Layout (Desktop: 4 cols bus list / 8 cols map. Mobile: Map top / Bus list bottom) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch flex-grow min-h-[600px]">
+        {/* DESKTOP FLOATING COLLAPSED TOGGLE */}
+        {!sidebarOpen && (
+          <button
+            onClick={() => setSidebarOpen(true)}
+            className="hidden lg:flex absolute top-4 left-4 z-[920] surface-card hover:bg-slate-50 rounded-2xl px-3.5 py-2.5 items-center gap-2 text-xs font-extrabold text-slate-900 cursor-pointer transition-all"
+          >
+            <PanelLeftOpen className="w-4 h-4 text-blue-600" />
+            <span>Buses ({filteredBuses.length})</span>
+            {activeCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {activeCount} Live
+              </span>
+            )}
+          </button>
+        )}
 
-          {/* SIDEBAR / BOTTOM PANEL: Active Buses List */}
-          <div className="lg:col-span-4 flex flex-col bg-zinc-900/70 backdrop-blur-xl border border-zinc-800/80 rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4 max-h-[420px] lg:max-h-[750px] overflow-hidden">
-            
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800/80">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-zinc-300">
-                <Bus className="w-4 h-4 text-emerald-400" />
-                <span>Active Buses ({filteredBuses.length})</span>
+        {/* FLOATING OVERLAY SIDEBAR (Desktop: Left Panel | Mobile: Bottom Sheet) */}
+        <aside
+          className={`
+            z-[910] surface-card flex flex-col overflow-hidden transition-all duration-300
+            lg:absolute lg:top-4 lg:left-4 lg:bottom-4 lg:w-[360px] lg:rounded-3xl
+            ${sidebarOpen ? 'lg:translate-x-0 lg:opacity-100' : 'lg:-translate-x-[400px] lg:opacity-0 lg:pointer-events-none'}
+            fixed lg:absolute bottom-0 left-0 right-0 rounded-t-3xl lg:rounded-3xl
+            ${mobileExpanded ? 'max-h-[54vh] lg:max-h-none' : 'max-h-[72px] lg:max-h-none'}
+          `}
+        >
+          {/* Sidebar Header */}
+          <div className="p-4 border-b border-slate-100 shrink-0">
+            {/* Mobile Drag Handle */}
+            <button
+              onClick={() => setMobileExpanded(!mobileExpanded)}
+              className="lg:hidden w-full flex flex-col items-center mb-2 cursor-pointer"
+              aria-label="Toggle bus sheet"
+            >
+              <span className="w-10 h-1 bg-slate-300 rounded-full mb-1"></span>
+            </button>
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                  <Bus className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-sm font-extrabold text-slate-900 truncate">Live Bus Tracker</h1>
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>{activeCount} Live &middot; {filteredBuses.length} Total</span>
+                  </div>
+                </div>
               </div>
 
-              <span className="text-[10px] font-mono text-zinc-500">
-                Auto-syncs live
-              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  onClick={fetchBusesData}
+                  className="p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Sync buses now"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-blue-600' : ''}`} />
+                </button>
+                <button
+                  onClick={() => setSidebarOpen(false)}
+                  className="hidden lg:flex p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Collapse sidebar"
+                >
+                  <PanelLeftClose className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setMobileExpanded(!mobileExpanded)}
+                  className="lg:hidden p-2 rounded-xl text-slate-500 hover:bg-slate-100 cursor-pointer"
+                >
+                  {mobileExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </button>
+              </div>
             </div>
 
-            {/* Search Input Filter */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            {/* Search Filter */}
+            <div className="relative mt-3">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder="Search bus number, route, driver..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-zinc-950 border border-zinc-800 focus:border-emerald-500 outline-none rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 transition-all"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 outline-none rounded-xl pl-9 pr-3 py-2 text-xs text-slate-900 placeholder-slate-400 transition-all"
               />
             </div>
 
-            {/* Legend Bar */}
-            <div className="flex items-center justify-between py-2 px-3 bg-zinc-950/60 rounded-xl border border-zinc-850 text-[10px] font-bold text-zinc-400 gap-1 flex-wrap">
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]"></span>
-                <span>Live Bus</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]"></span>
-                <span>Stale</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
-                <span>Offline</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="text-[10px]">📍</span>
-                <span>Bus Stop</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="w-2.5 h-1 bg-cyan-400 rounded-sm"></span>
-                <span>Road Route</span>
-              </div>
+            {/* Compact Legend */}
+            <div className="flex items-center gap-3 mt-2.5 text-[10px] font-bold text-slate-500 flex-wrap">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500"></span>Live</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500"></span>Stale</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-500"></span>Offline</span>
+              <span className="flex items-center gap-1"><span className="w-3 h-1 rounded-full bg-blue-600"></span>Route</span>
             </div>
+          </div>
 
-            {/* Selected Route Ordered Bus Stops Progress Card */}
+          {/* Scrollable Body */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
+            
+            {/* Ordered Route Stops Timeline */}
             {selectedRouteStops && selectedRouteStops.length > 0 && (
-              <div className="p-3 bg-zinc-950/80 border border-indigo-900/60 rounded-2xl space-y-2 shrink-0">
-                <div className="flex items-center justify-between text-xs font-black text-indigo-300 uppercase tracking-wider pb-1.5 border-b border-zinc-800">
+              <div className="p-3 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-extrabold text-blue-800">
                   <span className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-indigo-400" />
-                    <span>Ordered Route Stops ({selectedRouteStops.length})</span>
+                    <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                    Route Stops ({selectedRouteStops.length})
                   </span>
-                  <span className="text-[10px] text-zinc-500 font-mono">Road-aligned</span>
+                  <button
+                    onClick={handleClearSelectedBus}
+                    className="text-[10px] text-blue-600 hover:underline font-bold cursor-pointer"
+                  >
+                    Clear
+                  </button>
                 </div>
 
-                <div className="space-y-1.5 pt-0.5 max-h-36 overflow-y-auto custom-scrollbar">
+                <div className="space-y-1.5 max-h-36 overflow-y-auto custom-scrollbar">
                   {selectedRouteStops.map((stop, sIdx) => {
                     const isFirst = sIdx === 0;
                     const isLast = sIdx === selectedRouteStops.length - 1;
                     return (
                       <div key={stop.id || sIdx} className="flex items-center gap-2 text-xs">
-                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
-                          isFirst ? 'bg-emerald-950 text-emerald-300 border border-emerald-500' : isLast ? 'bg-cyan-950 text-cyan-300 border border-cyan-500' : 'bg-zinc-900 text-zinc-400 border border-zinc-700'
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold shrink-0 ${
+                          isFirst ? 'bg-emerald-600 text-white' : isLast ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 border border-slate-300'
                         }`}>
                           {stop.stop_order}
                         </span>
-                        <span className={`font-semibold truncate ${isFirst ? 'text-emerald-300' : isLast ? 'text-cyan-300' : 'text-zinc-300'}`}>
-                          {stop.name}
-                        </span>
-                        <span className="text-[10px] text-zinc-500 ml-auto shrink-0">{stop.icon}</span>
+                        <span className="font-semibold text-slate-800 truncate">{stop.name}</span>
                       </div>
                     );
                   })}
@@ -938,221 +936,132 @@ export default function PassengerDashboard() {
               </div>
             )}
 
-            {/* Scrollable Bus Cards List */}
-            <div className="flex-grow overflow-y-auto space-y-3 pr-1 custom-scrollbar">
-              {loading && buses.length === 0 ? (
-                <div className="py-12 flex flex-col items-center justify-center text-zinc-500 space-y-3">
-                  <div className="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
-                  <span className="text-xs font-semibold">Scanning live transit network...</span>
-                </div>
-              ) : filteredBuses.length === 0 ? (
-                <div className="py-12 text-center text-xs text-zinc-500 space-y-2">
-                  <Bus className="w-8 h-8 text-zinc-700 mx-auto" />
-                  <p>No active buses match your search filter.</p>
-                </div>
-              ) : (
-                filteredBuses.map((bus) => {
-                  const isSelected = selectedBusId === bus.driver_id;
-                  const isLive = bus.status_code === 'LIVE';
-                  const isStale = bus.status_code === 'STALE';
-
-                  return (
-                    <div
-                      key={bus.driver_id || bus.id}
-                      onClick={() => handleSelectBus(bus)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group ${
-                        isSelected
-                          ? 'bg-zinc-850 border-emerald-500/80 shadow-lg shadow-emerald-950/40'
-                          : 'bg-zinc-950/60 hover:bg-zinc-900/80 border-zinc-800/80 hover:border-zinc-700'
-                      }`}
-                    >
-                      {/* Left accent indicator */}
-                      <div className={`absolute top-0 left-0 bottom-0 w-[4px] ${
-                        isLive ? 'bg-emerald-500' : isStale ? 'bg-amber-500' : bus.latitude !== null ? 'bg-rose-500' : 'bg-zinc-700'
-                      }`}></div>
-
-                      <div className="flex items-start justify-between gap-3 mb-2 pl-1">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-base font-black text-white group-hover:text-emerald-300 transition-colors">
-                              {bus.bus_number}
-                            </span>
-                            {isSelected && (
-                              <span className="text-[9px] uppercase tracking-wider font-extrabold text-cyan-400 bg-cyan-950 border border-cyan-800 px-2 py-0.5 rounded-full">
-                                Route Active
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs font-semibold text-emerald-400 mt-0.5 flex items-center gap-1">
-                            <Navigation className="w-3 h-3 shrink-0" />
-                            <span>{bus.route}</span>
-                          </div>
-                        </div>
-
-                        {/* Status Badge */}
-                        <span className={`px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider border shrink-0 ${
-                          isLive
-                            ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-                            : isStale
-                            ? 'bg-amber-950/60 text-amber-300 border-amber-800/60'
-                            : bus.latitude !== null
-                            ? 'bg-rose-950/50 text-rose-300 border-rose-800/60'
-                            : 'bg-zinc-900 text-zinc-500 border-zinc-800'
-                        }`}>
-                          {bus.status_label}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between pt-2 border-t border-zinc-850 text-[11px] text-zinc-400 pl-1">
-                        <div className="flex items-center gap-1 text-zinc-400">
-                          <User className="w-3 h-3 text-zinc-500" />
-                          <span className="truncate max-w-[120px]">{bus.name || 'Driver'}</span>
-                        </div>
-
-                        <div className="flex items-center gap-1 font-mono text-[10px] text-zinc-400">
-                          <Clock className="w-3 h-3 text-emerald-400" />
-                          <span>{getRelativeTime(bus.updated_at)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-          </div>
-
-          {/* MAIN MAP SECTION */}
-          <div className="lg:col-span-8 h-[550px] lg:h-[750px] w-full relative bg-zinc-900/70 backdrop-blur-xl border border-zinc-800/80 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-            
-            {/* Floating "📍 Locate Me" Button */}
-            <button
-              onClick={handleLocateMe}
-              className="absolute top-4 left-4 z-[1000] px-4 py-2.5 bg-zinc-900/90 hover:bg-zinc-800 text-white rounded-2xl border border-zinc-700/80 text-xs font-black tracking-wide flex items-center gap-2 shadow-2xl hover:scale-105 transition-all cursor-pointer backdrop-blur-md"
-              title="Center map on your current location"
-            >
-              <span className="text-base">📍</span>
-              <span>Locate Me</span>
-            </button>
-
-            {/* Nominatim Place Search Input Overlay */}
-            <form onSubmit={handleSearchPlaces} className="absolute top-4 left-36 sm:left-72 z-[1000] flex items-center gap-1 bg-zinc-900/90 border border-zinc-700/80 rounded-2xl px-3 py-1.5 shadow-2xl backdrop-blur-md">
-              <input
-                type="text"
-                placeholder="Search places, hospital, college..."
-                value={placeSearchQuery}
-                onChange={(e) => setPlaceSearchQuery(e.target.value)}
-                className="bg-transparent text-xs text-white placeholder-zinc-500 outline-none w-36 sm:w-48"
-              />
-              <button type="submit" disabled={searchingPlaces} className="text-xs font-bold text-emerald-400 hover:text-emerald-300 cursor-pointer">
-                {searchingPlaces ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-              </button>
-            </form>
-
-            {/* Map Layer Switcher Control (Street vs Satellite View) */}
-            <div className="absolute top-4 left-36 z-[1000] bg-zinc-900/90 border border-zinc-700/80 rounded-2xl p-1 shadow-2xl flex items-center gap-1 backdrop-blur-md hidden sm:flex">
-              <button
-                onClick={() => setMapType('street')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  mapType === 'street'
-                    ? 'bg-emerald-500 text-zinc-950 shadow-md shadow-emerald-950/50 font-black'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
-                }`}
-              >
-                <span>🗺️</span>
-                <span className="hidden sm:inline">Street</span>
-              </button>
-              <button
-                onClick={() => setMapType('satellite')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  mapType === 'satellite'
-                    ? 'bg-cyan-500 text-zinc-950 shadow-md shadow-cyan-950/50 font-black'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-800'
-                }`}
-              >
-                <span>🛰️</span>
-                <span className="hidden sm:inline">Satellite</span>
-              </button>
-            </div>
-
-            {/* Sync Signal Overlay */}
-            <div className="absolute top-4 right-14 z-[1000] px-3 py-1.5 bg-zinc-900/80 border border-zinc-800 rounded-xl flex items-center gap-2 text-[11px] font-mono text-zinc-400 shadow-lg backdrop-blur-md hidden lg:flex">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-              <span>Realtime Connected</span>
-            </div>
-
-            {/* Selected Bus & Road Route Information Overlay Panel */}
-            {selectedBus && (
-              <div className="absolute bottom-6 left-6 right-6 z-[1000] bg-zinc-950/90 border border-zinc-800 rounded-2xl p-4 shadow-2xl backdrop-blur-xl transition-all">
-                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3 mb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">🚌</span>
-                    <div>
-                      <div className="text-sm font-black text-white">{selectedBus.bus_number}</div>
-                      <div className="text-xs font-bold text-cyan-400 flex items-center gap-1">
-                        <Navigation className="w-3.5 h-3.5" />
-                        <span>{selectedBus.route}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={handleClearSelectedBus}
-                    className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white rounded-xl border border-zinc-700/60 transition-all cursor-pointer"
-                    title="Clear route selection"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                {/* Road Routing Data & Metrics */}
-                {loadingRoute ? (
-                  <div className="flex items-center gap-2 text-xs text-cyan-400 font-bold py-1">
-                    <div className="w-3.5 h-3.5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
-                    <span>Calculating real drivable road path via OpenRouteService...</span>
-                  </div>
-                ) : routingError ? (
-                  <div className="flex items-center gap-2 text-xs text-amber-400 font-bold py-1">
-                    <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
-                    <span>Road route could not be found. (Live GPS bus tracking remains operational)</span>
-                  </div>
-                ) : selectedRouteInfo ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="bg-zinc-900/80 p-2.5 rounded-xl border border-zinc-800">
-                      <div className="text-[10px] text-zinc-400">Road Distance</div>
-                      <div className="font-mono font-bold text-cyan-300 text-sm">{selectedRouteInfo.distanceKm} km</div>
-                    </div>
-
-                    <div className="bg-zinc-900/80 p-2.5 rounded-xl border border-zinc-800">
-                      <div className="text-[10px] text-zinc-400">Est. Route Duration</div>
-                      <div className="font-mono font-bold text-cyan-300 text-sm">{selectedRouteInfo.durationMin} mins</div>
-                    </div>
-
-                    <div className="bg-zinc-900/80 p-2.5 rounded-xl border border-zinc-800 col-span-2 sm:col-span-1 flex items-center justify-between">
-                      <div>
-                        <div className="text-[10px] text-zinc-400">Road Geometry</div>
-                        <div className="text-[11px] font-bold text-emerald-400">OpenRouteService</div>
-                      </div>
-                      <Zap className="w-4 h-4 text-emerald-400" />
-                    </div>
-                  </div>
-                ) : null}
+            {/* Bus Cards */}
+            {loading && buses.length === 0 ? (
+              <div className="py-10 flex flex-col items-center justify-center text-slate-500 space-y-2">
+                <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <span className="text-xs font-semibold">Finding active buses...</span>
               </div>
+            ) : filteredBuses.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500 space-y-2">
+                <Bus className="w-8 h-8 text-slate-300 mx-auto" />
+                <p>No buses match your search.</p>
+              </div>
+            ) : (
+              filteredBuses.map((bus) => {
+                const isSelected = selectedBusId === bus.driver_id;
+                const isLive = bus.status_code === 'LIVE';
+                const isStale = bus.status_code === 'STALE';
+
+                return (
+                  <div
+                    key={bus.driver_id || bus.id}
+                    onClick={() => handleSelectBus(bus)}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
+                      isSelected
+                        ? 'bg-blue-50/70 border-blue-500 ring-2 ring-blue-100 shadow-sm'
+                        : 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className={`absolute top-0 left-0 bottom-0 w-1 ${
+                      isLive ? 'bg-emerald-500' : isStale ? 'bg-amber-500' : bus.latitude !== null ? 'bg-rose-500' : 'bg-slate-300'
+                    }`}></div>
+
+                    <div className="flex items-start justify-between gap-2 pl-1.5 mb-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-extrabold text-slate-900">Bus {bus.bus_number}</span>
+                          {isSelected && (
+                            <span className="text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded-full">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs font-semibold text-blue-600 mt-0.5 flex items-center gap-1 truncate">
+                          <Navigation className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{bus.route}</span>
+                        </div>
+                      </div>
+                      {renderStatusPill(bus)}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[11px] text-slate-500 pl-1.5">
+                      <span className="flex items-center gap-1 truncate max-w-[140px]">
+                        <User className="w-3 h-3 text-slate-400" />
+                        {bus.name || 'Driver'}
+                      </span>
+                      <span className="flex items-center gap-1 font-mono text-[10px]">
+                        <Clock className="w-3 h-3 text-slate-400" />
+                        {getRelativeTime(bus.updated_at)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
             )}
-
-            {/* Leaflet Map Container */}
-            <div ref={mapContainerRef} className="flex-grow flex-1 w-full h-full min-h-[500px] z-0"></div>
-
           </div>
 
-        </div>
+          <div className="px-4 py-2 border-t border-slate-100 bg-slate-50/80 text-[10px] text-slate-400 flex items-center justify-between shrink-0">
+            <span>Auto-syncs every 3s</span>
+            <span className="font-mono">{lastSyncTime.toLocaleTimeString()}</span>
+          </div>
+        </aside>
 
-      </main>
+        {/* FLOATING SELECTED ROUTE METRICS CARD */}
+        {selectedBus && (
+          <div className={`
+            hidden sm:block absolute bottom-5 z-[900] surface-card rounded-2xl p-4 w-[360px] max-w-[calc(100%-2rem)] transition-all
+            ${sidebarOpen ? 'left-[392px]' : 'left-5'}
+          `}>
+            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-lg shrink-0">🚌</span>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-slate-900">Bus {selectedBus.bus_number}</div>
+                  <div className="text-xs font-semibold text-blue-600 truncate">{selectedBus.route}</div>
+                </div>
+              </div>
+              <button
+                onClick={handleClearSelectedBus}
+                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+                title="Clear selection"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-      <footer className="w-full max-w-7xl mx-auto px-6 py-6 border-t border-zinc-900/80 flex flex-col sm:flex-row items-center justify-between text-[11px] text-zinc-500 font-normal z-10 gap-3">
-        <div>Bus Tracker Telemetry Console &middot; Public Commuter Portal</div>
-        <div>Routing Powered by OpenRouteService (ORS) & OpenStreetMap &middot; Leaflet.js</div>
-      </footer>
+            {loadingRoute ? (
+              <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 py-1">
+                <div className="w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                <span>Calculating road route...</span>
+              </div>
+            ) : routingError ? (
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 py-1">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>Road route unavailable. Live GPS stays active.</span>
+              </div>
+            ) : selectedRouteInfo ? (
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                  <div className="text-[10px] font-semibold text-slate-500">Distance</div>
+                  <div className="font-extrabold text-slate-900 text-sm">{selectedRouteInfo.distanceKm} km</div>
+                </div>
+                <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                  <div className="text-[10px] font-semibold text-slate-500">Duration</div>
+                  <div className="font-extrabold text-blue-600 text-sm">{selectedRouteInfo.durationMin} min</div>
+                </div>
+                <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-semibold text-emerald-700">Routing</div>
+                    <div className="text-[11px] font-extrabold text-emerald-800">Road</div>
+                  </div>
+                  <Zap className="w-4 h-4 text-emerald-600 shrink-0" />
+                </div>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

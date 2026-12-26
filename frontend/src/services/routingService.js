@@ -21,7 +21,10 @@ export const KNOWN_LOCATIONS = {
   'gandhinagar': [26.4715, 74.6625],
   'shreenagar': [26.4346, 74.7810],
   'srinagar': [26.4346, 74.7810],
-  'vaishali nagar': [26.4780, 74.6280]
+  'vaishali nagar': [26.4780, 74.6280],
+  'mr indian hacker': [26.4496601, 74.7026472], // Mr Indian Hacker / Badlya, NH-448, Ajmer
+  'badlya': [26.4496601, 74.7026472],
+  'gwca': [26.4496601, 74.7026472]
 };
 
 /**
@@ -42,19 +45,29 @@ export const KNOWN_ROUTE_WAYPOINTS = {
     [26.4508, 74.7038]  // GECA (Badlya / NH 448)
   ],
 
+  // Ajmer Bus Stand to Mr Indian Hacker / NH-448 (Circular Rd -> Shreenagar Rd / Gulab Bari, ~8.3 km)
+  'ajmer bus stand to mr indian hacker': [
+    [26.4693518, 74.6445197], // Ajmer Bus Stand
+    [26.4496601, 74.7026472]  // Mr Indian Hacker (NH-448, Badlya, Ajmer)
+  ],
+  'mr indian hacker to ajmer bus stand': [
+    [26.4496601, 74.7026472],
+    [26.4693518, 74.6445197]
+  ],
+  'bus stand to mr indian hacker': [
+    [26.4693518, 74.6445197],
+    [26.4496601, 74.7026472]
+  ],
+  'bus stand to geca': [
+    [26.4693518, 74.6445197],
+    [26.4496601, 74.7026472]
+  ],
+  'bus stand to gwca': [
+    [26.4693518, 74.6445197],
+    [26.4496601, 74.7026472]
+  ],
+
   // Bus Stand to Pushkar (Exact Google Maps selected route via Vaishali Nagar & Pushkar Road Ghati Pass)
-  'bus stand to ajmer': [
-    { id: 'stop_ajmer_busstand', name: 'Ajmer Central Bus Stand', latitude: 26.4693518, longitude: 74.6445197, stop_order: 1, category: 'stop', icon: '🚌' },
-    { id: 'stop_circular_rd', name: 'NH58 / Circular Rd Junction', latitude: 26.4495, longitude: 74.6525, stop_order: 2, category: 'stop', icon: '📍' },
-    { id: 'stop_shreenagar_rd', name: 'NH58 Shreenagar Road Flyover', latitude: 26.4518, longitude: 74.6745, stop_order: 3, category: 'stop', icon: '📍' },
-    { id: 'stop_geca_main', name: 'Government Engineering College (GECA)', latitude: 26.4496601, longitude: 74.7026472, stop_order: 4, category: 'college', icon: '🏫' }
-  ],
-  'ajmer to bus stand': [
-    { id: 'stop_geca_main', name: 'Government Engineering College (GECA)', latitude: 26.4496601, longitude: 74.7026472, stop_order: 1, category: 'college', icon: '🏫' },
-    { id: 'stop_shreenagar_rd', name: 'NH58 Shreenagar Road Flyover', latitude: 26.4518, longitude: 74.6745, stop_order: 2, category: 'stop', icon: '📍' },
-    { id: 'stop_circular_rd', name: 'NH58 / Circular Rd Junction', latitude: 26.4495, longitude: 74.6525, stop_order: 3, category: 'stop', icon: '📍' },
-    { id: 'stop_ajmer_busstand', name: 'Ajmer Central Bus Stand', latitude: 26.4693518, longitude: 74.6445197, stop_order: 4, category: 'stop', icon: '🚌' }
-  ],
   'bus stand to pushkar': [
     [26.4696, 74.6447], // Ajmer Central Bus Stand
     [26.4780, 74.6390], // Regional College / Shastri Nagar Circle
@@ -145,6 +158,12 @@ export const PREDEFINED_BUS_STOPS = {
     { id: 'stop_sedariya', name: 'Sedariya NH448 Bypass', latitude: 26.4180, longitude: 74.6680, stop_order: 2, category: 'stop', icon: '📍' },
     { id: 'stop_geca', name: 'Government Engineering College (GECA)', latitude: 26.4508, longitude: 74.7038, stop_order: 3, category: 'college', icon: '🏫' }
   ],
+  'ajmer bus stand to mr indian hacker': [
+    { id: 'stop_ajmer_busstand', name: 'Ajmer Bus Stand', latitude: 26.4693518, longitude: 74.6445197, stop_order: 1, category: 'stop', icon: '🚌' },
+    { id: 'stop_circular_turn', name: 'Circular Rd / Shreenagar Rd Junction', latitude: 26.449228, longitude: 74.655392, stop_order: 2, category: 'stop', icon: '📍' },
+    { id: 'stop_gulab_bari', name: 'Shreenagar Rd / Gulab Bari (NH-6)', latitude: 26.448767, longitude: 74.661627, stop_order: 3, category: 'stop', icon: '📍' },
+    { id: 'stop_mr_indian_hacker', name: 'Mr Indian Hacker (NH-448, Badlya)', latitude: 26.4496601, longitude: 74.7026472, stop_order: 4, category: 'poi', icon: '📍' }
+  ],
   'bus stand to ajmer': [
     { id: 'stop_ajmer_busstand', name: 'Ajmer Central Bus Stand', latitude: 26.4693518, longitude: 74.6445197, stop_order: 1, category: 'stop', icon: '🚌' },
     { id: 'stop_circular_rd', name: 'NH58 / Circular Rd Junction', latitude: 26.4495, longitude: 74.6525, stop_order: 2, category: 'stop', icon: '📍' },
@@ -181,11 +200,14 @@ export function getRouteStops(routeName) {
   if (PREDEFINED_BUS_STOPS[norm]) {
     return PREDEFINED_BUS_STOPS[norm];
   }
+  if (norm.includes('mr indian hacker') || norm.includes('badlya')) {
+    return PREDEFINED_BUS_STOPS['ajmer bus stand to mr indian hacker'];
+  }
   if (norm.includes('pushkar')) {
     return PREDEFINED_BUS_STOPS['bus stand to pushkar'];
   }
-  if (norm.includes('bus stand') && norm.includes('ajmer')) {
-    return PREDEFINED_BUS_STOPS['bus stand to ajmer'];
+  if (norm.includes('bus stand') && (norm.includes('ajmer') || norm.includes('geca') || norm.includes('gwca'))) {
+    return PREDEFINED_BUS_STOPS['ajmer bus stand to mr indian hacker'];
   }
   return PREDEFINED_BUS_STOPS['geca to gweca'];
 }

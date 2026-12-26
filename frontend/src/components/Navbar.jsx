@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Menu, X, Bus, Sparkles } from 'lucide-react';
+import { Menu, X, Bus, ArrowRight } from 'lucide-react';
 
 export default function Navbar() {
   const navigate = useNavigate();
@@ -9,15 +9,20 @@ export default function Navbar() {
 
   const navItems = [
     { name: 'Home', id: '#home' },
+    { name: 'Live Map', path: '/tracker' },
     { name: 'About', id: '#about' },
     { name: 'Contact', id: '#contact' }
   ];
 
-  const handleNavClick = (id) => {
+  const handleNavClick = (item) => {
     setIsOpen(false);
+    if (item.path) {
+      navigate(item.path);
+      return;
+    }
+    const id = item.id;
     if (location.pathname !== '/') {
       navigate('/');
-      // Give a tiny delay to allow the home page DOM to mount
       setTimeout(() => {
         const element = document.querySelector(id);
         if (element) {
@@ -33,51 +38,59 @@ export default function Navbar() {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 bg-[#030712]/80 backdrop-blur-xl border-b border-indigo-900/30">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+    <header className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_12px_rgba(15,23,42,0.05)]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         
-        {/* Logo */}
+        {/* Brand Logo */}
         <div 
           onClick={() => navigate('/')}
-          className="flex items-center gap-3 cursor-pointer group"
+          className="flex items-center gap-2.5 cursor-pointer group"
         >
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 group-hover:scale-105 transition-transform duration-200 font-bold">
-            <Bus className="w-5 h-5 stroke-[2.5]" />
+          <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-600/25 group-hover:bg-blue-700 transition-colors">
+            <Bus className="w-5 h-5 stroke-[2.25]" />
           </div>
-          <div className="flex flex-col">
-            <span className="text-xl font-black tracking-tight bg-gradient-to-r from-white via-indigo-200 to-cyan-300 bg-clip-text text-transparent">
-              Bus Tracker
+          <div className="flex flex-col leading-none">
+            <span className="text-lg font-extrabold tracking-tight text-slate-900">
+              TrackMyBus
             </span>
-            <span className="text-[9px] uppercase tracking-widest font-semibold text-cyan-400/90 -mt-1">
-              Live Fleet Telemetry
+            <span className="text-[10px] font-semibold text-emerald-600 tracking-wide mt-0.5">
+              Live Transit Map
             </span>
           </div>
         </div>
 
         {/* Desktop Navigation */}
-        <nav className="hidden md:flex items-center gap-8">
-          {navItems.map((item) => (
-            <button
-              key={item.name}
-              onClick={() => handleNavClick(item.id)}
-              className="text-sm font-medium text-slate-400 hover:text-indigo-300 transition-colors duration-200 cursor-pointer"
-            >
-              {item.name}
-            </button>
-          ))}
+        <nav className="hidden md:flex items-center gap-1">
+          {navItems.map((item) => {
+            const isActive = item.path && location.pathname === item.path;
+            return (
+              <button
+                key={item.name}
+                onClick={() => handleNavClick(item)}
+                className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {item.name}
+              </button>
+            );
+          })}
           <button
-            onClick={() => handleNavClick('#login-selection')}
-            className="group flex items-center gap-2 text-xs font-semibold px-4 py-2 bg-gradient-to-r from-indigo-500 via-indigo-600 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white rounded-xl transition-all duration-200 shadow-md shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5 cursor-pointer"
+            onClick={() => handleNavClick({ id: '#login-selection' })}
+            className="ml-3 flex items-center gap-1.5 text-sm font-bold px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-all shadow-sm shadow-blue-600/25 cursor-pointer"
           >
             <span>Get Started</span>
-            <Sparkles className="w-3.5 h-3.5" />
+            <ArrowRight className="w-4 h-4" />
           </button>
         </nav>
 
         {/* Mobile Toggle Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="md:hidden p-2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+          className="md:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+          aria-label="Toggle navigation"
         >
           {isOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -86,19 +99,19 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {isOpen && (
-        <div className="md:hidden border-t border-indigo-900/30 bg-[#030712] px-6 py-4 space-y-4 shadow-2xl">
+        <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 shadow-xl">
           {navItems.map((item) => (
             <button
               key={item.name}
-              onClick={() => handleNavClick(item.id)}
-              className="block w-full text-left text-sm font-medium text-slate-300 hover:text-cyan-400 py-2"
+              onClick={() => handleNavClick(item)}
+              className="block w-full text-left px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:text-blue-700 transition-colors"
             >
               {item.name}
             </button>
           ))}
           <button
-            onClick={() => handleNavClick('#login-selection')}
-            className="block w-full text-center text-xs font-bold py-3 bg-gradient-to-r from-indigo-500 to-cyan-500 text-white rounded-xl"
+            onClick={() => handleNavClick({ id: '#login-selection' })}
+            className="block w-full text-center text-sm font-bold py-2.5 mt-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-sm"
           >
             Get Started
           </button>
@@ -107,5 +120,3 @@ export default function Navbar() {
     </header>
   );
 }
-
-

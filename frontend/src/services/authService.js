@@ -1,20 +1,30 @@
 import { supabase } from './supabaseClient';
 import { API_HOST, setAuthToken, setAuthUser, logout as clearLocalAuth } from './api';
 
+const OTP_TOKEN_KEY_PREFIX = 'tmb_otp_token_';
+
 /**
  * Send 6-digit OTP code to email via backend Gmail service
  */
 export async function sendEmailOtp(email) {
+  const normalizedEmail = email.trim().toLowerCase();
   const response = await fetch(`${API_HOST}/api/auth/send-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim().toLowerCase() })
+    body: JSON.stringify({ email: normalizedEmail })
   });
 
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.error || 'Failed to send verification OTP code to your email.');
   }
+
+  if (data.otpToken) {
+    try {
+      sessionStorage.setItem(`${OTP_TOKEN_KEY_PREFIX}${normalizedEmail}`, data.otpToken);
+    } catch (e) {}
+  }
+
   return data;
 }
 
@@ -22,16 +32,27 @@ export async function sendEmailOtp(email) {
  * Verify 6-digit OTP code via backend Gmail service
  */
 export async function verifyEmailOtp(email, otp) {
+  const normalizedEmail = email.trim().toLowerCase();
+  let otpToken = null;
+  try {
+    otpToken = sessionStorage.getItem(`${OTP_TOKEN_KEY_PREFIX}${normalizedEmail}`);
+  } catch (e) {}
+
   const response = await fetch(`${API_HOST}/api/auth/verify-otp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() })
+    body: JSON.stringify({ email: normalizedEmail, otp: otp.trim(), ...(otpToken ? { otpToken } : {}) })
   });
 
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.error || 'Invalid or expired OTP code. Please check your email.');
   }
+
+  try {
+    sessionStorage.removeItem(`${OTP_TOKEN_KEY_PREFIX}${normalizedEmail}`);
+  } catch (e) {}
+
   return data;
 }
 
@@ -239,18 +260,41 @@ export async function loginUser({ email, password, expectedRole }) {
         if (expectedRole && apiData.user.role !== expectedRole) {
           throw new Error(`Unauthorized. This account is registered as a "${apiData.user.role}", and cannot access the "${expectedRole}" portal.`);
         }
+        let resolvedStatus = apiData.user.role === 'driver' ? 'approved' : 'active';
+        let resolvedId = apiData.user.id;
+        let resolvedRoute = '';
+        let resolvedBusNumber = '';
+
+        if (apiData.user.role === 'driver') {
+          try {
+            const { data: dData } = await supabase
+              .from('drivers')
+              .select('*')
+              .eq('email', normalizedEmail)
+              .maybeSingle();
+            if (dData) {
+              resolvedStatus = dData.approval_status || 'approved';
+              resolvedId = dData.user_id || resolvedId;
+              resolvedRoute = dData.route || '';
+              resolvedBusNumber = dData.bus_number || '';
+            }
+          } catch (e) {}
+        }
+
         const authUserObj = {
-          id: apiData.user.id,
-          uid: apiData.user.id,
+          id: resolvedId,
+          uid: resolvedId,
           email: normalizedEmail,
           username: normalizedEmail,
           name: apiData.user.name || 'User',
           role: apiData.user.role,
-          status: 'active'
+          status: resolvedStatus,
+          route: resolvedRoute,
+          busNumber: resolvedBusNumber
         };
         setAuthToken(apiData.token);
         setAuthUser(authUserObj);
-        return { user: authUserObj, session: { access_token: apiData.token }, role: apiData.user.role, status: 'active' };
+        return { user: authUserObj, session: { access_token: apiData.token }, role: apiData.user.role, status: resolvedStatus };
       }
     } catch (apiErr) {
       if (apiErr.message.includes('Unauthorized')) throw apiErr;
@@ -639,13 +683,20 @@ export async function getDriverDetails(user) {
 
   // 1. Fetch from Supabase drivers table
   try {
-    const { data } = await supabase
-      .from('drivers')
-      .select('*')
-      .or(`user_id.eq.${uid},email.eq.${email}`)
-      .maybeSingle();
+    const isUuid = typeof uid === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid);
+    const orFilters = [];
+    if (isUuid) orFilters.push(`user_id.eq.${uid}`);
+    if (email) orFilters.push(`email.eq.${email.toLowerCase()}`);
 
-    if (data) driverRecord = data;
+    if (orFilters.length > 0) {
+      const { data } = await supabase
+        .from('drivers')
+        .select('*')
+        .or(orFilters.join(','))
+        .maybeSingle();
+
+      if (data) driverRecord = data;
+    }
   } catch (e) {}
 
   // 2. Fallback to local store
@@ -890,13 +941,16 @@ export async function getLatestBusLocation(driverId, driverEmail) {
 
   // 1. Fetch from Supabase bus_locations table
   try {
-    const { data } = await supabase
-      .from('bus_locations')
-      .select('*')
-      .or(`driver_id.eq.${driverId},driver_id.eq.${targetEmail}`)
-      .maybeSingle();
+    const isUuid = typeof driverId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(driverId);
+    if (isUuid) {
+      const { data } = await supabase
+        .from('bus_locations')
+        .select('*')
+        .eq('driver_id', driverId)
+        .maybeSingle();
 
-    if (data) locationRecord = data;
+      if (data) locationRecord = data;
+    }
   } catch (e) {}
 
   // 2. Fetch from Supabase driver_locations table

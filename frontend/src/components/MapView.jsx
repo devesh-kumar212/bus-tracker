@@ -55,7 +55,7 @@ export default function MapView({ center = [26.4601, 74.6441], zoom = 13, childr
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden border border-slate-800 rounded-xl shadow-inner bg-slate-900">
+    <div className="relative w-full h-full overflow-hidden border border-slate-200 rounded-2xl shadow-sm bg-slate-100">
       <div ref={mapContainerRef} className="w-full h-full" />
       {mapReady && renderChildren()}
     </div>

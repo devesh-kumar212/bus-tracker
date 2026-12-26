@@ -31,192 +31,165 @@ export default function Landing() {
 
   const loginOptions = [
     {
+      title: 'Public Bus Tracker',
+      emoji: '🚌',
+      role: 'Commuter Hub',
+      description: 'Track city buses on a live interactive map in real time. No signup or login required.',
+      accentBar: 'bg-emerald-500',
+      badge: 'Live GPS Map',
+      badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      iconBg: 'bg-emerald-50 border-emerald-100',
+      path: '/tracker'
+    },
+    {
       title: 'Driver Console',
       emoji: '🚍',
       role: 'Fleet Operator',
-      description: 'Initiate route shifts, broadcast live GPS coordinates in real-time, and manage route stops.',
-      color: 'from-indigo-500 via-cyan-500 to-blue-500',
-      badge: 'Live GPS Broadcast',
-      hoverColor: 'group-hover:border-indigo-500/50',
+      description: 'Start route shifts, broadcast live GPS coordinates, and stay synced with passengers.',
+      accentBar: 'bg-blue-600',
+      badge: 'GPS Broadcast',
+      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      iconBg: 'bg-blue-50 border-blue-100',
       path: '/driver-login'
-    },
-    {
-      title: 'Public Bus Tracker',
-      emoji: '🚌',
-      role: 'Public Commuter Hub',
-      description: 'Track city buses on live interactive maps in real-time. Completely public, no signup or login required.',
-      color: 'from-cyan-400 via-indigo-500 to-amber-500',
-      badge: 'Public Live GPS',
-      hoverColor: 'group-hover:border-cyan-500/50',
-      path: '/tracker'
     },
     {
       title: 'Admin Operations',
       emoji: '🛠️',
       role: 'System Control',
-      description: 'Oversee fleet registration, register driver nodes, configure route paths, and resolve support logs.',
-      color: 'from-indigo-400 via-cyan-600 to-indigo-700',
-      badge: 'Full Oversight',
-      hoverColor: 'group-hover:border-indigo-500/50',
+      description: 'Approve drivers, manage buses, configure route paths, and resolve passenger feedback.',
+      accentBar: 'bg-slate-800',
+      badge: 'Full Control',
+      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+      iconBg: 'bg-slate-100 border-slate-200',
       path: '/admin-login'
     }
   ];
 
   const stats = [
-    { label: 'Live Telemetry Latency', value: '< 1 sec', icon: Zap },
-    { label: 'Active City Routes', value: '45+', icon: Navigation },
-    { label: 'Daily Commuters', value: '12,000+', icon: Users },
-    { label: 'Fleet Sync Accuracy', value: '99.9%', icon: CheckCircle2 }
+    { label: 'Live Latency', value: '< 1 sec', icon: Zap, color: 'text-blue-600 bg-blue-50' },
+    { label: 'Active Routes', value: '45+', icon: Navigation, color: 'text-emerald-600 bg-emerald-50' },
+    { label: 'Daily Commuters', value: '12,000+', icon: Users, color: 'text-blue-600 bg-blue-50' },
+    { label: 'GPS Accuracy', value: '99.9%', icon: CheckCircle2, color: 'text-emerald-600 bg-emerald-50' }
   ];
 
   return (
-    <div className="min-h-screen bg-[#030712] text-slate-100 flex flex-col justify-between overflow-x-hidden font-sans relative scroll-smooth selection:bg-indigo-500 selection:text-white">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between overflow-x-hidden font-sans relative scroll-smooth">
       
-      {/* Dynamic Background Radial Mesh & Grid */}
-      <div className="absolute top-[-10%] left-[-10%] w-[65%] h-[65%] bg-indigo-500/10 rounded-full blur-[160px] pointer-events-none"></div>
-      <div className="absolute top-[30%] right-[-10%] w-[55%] h-[55%] bg-cyan-500/10 rounded-full blur-[160px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] left-[20%] w-[50%] h-[50%] bg-indigo-600/10 rounded-full blur-[160px] pointer-events-none"></div>
-      
-      {/* Background Grid Pattern */}
-      <div className="absolute inset-0 bg-grid-pattern opacity-30 pointer-events-none z-0"></div>
+      {/* Soft top background wash */}
+      <div className="absolute inset-x-0 top-0 h-[560px] bg-gradient-to-b from-blue-50/80 via-slate-50 to-slate-50 pointer-events-none z-0"></div>
+      <div className="absolute inset-x-0 top-0 h-[520px] bg-grid-pattern opacity-60 pointer-events-none z-0"></div>
 
       <Navbar />
 
       {/* Hero Section */}
       <section 
         id="home" 
-        className="relative max-w-7xl mx-auto px-6 pt-36 pb-24 md:pt-44 md:pb-32 flex flex-col items-center text-center z-10 w-full"
+        className="relative max-w-7xl mx-auto px-6 pt-32 pb-20 md:pt-40 md:pb-24 flex flex-col items-center text-center z-10 w-full"
       >
-        {/* Status Pill Badge */}
-        <div className="mb-8 px-4 py-1.5 rounded-full bg-indigo-950/60 border border-indigo-500/30 text-indigo-300 text-xs font-semibold tracking-wide flex items-center gap-2 shadow-lg shadow-indigo-950/50 backdrop-blur-md">
+        <div className="mb-7 px-3.5 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 shadow-sm">
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-indigo-500"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
           </span>
-          <span>Next-Gen City Transit Telemetry Platform</span>
+          <span>Live City Transit & Real-Time GPS Platform</span>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight mb-8 max-w-5xl leading-[1.1]">
-          Real-Time Fleet Tracking <br className="hidden sm:inline" />
-          <span className="bg-gradient-to-r from-indigo-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
-            Simplified for Everyone
-          </span>
+        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight mb-6 max-w-4xl leading-[1.1] text-slate-900">
+          Know Exactly Where <br className="hidden sm:inline" />
+          <span className="text-blue-600">Your Bus Is Right Now</span>
         </h1>
         
-        <p className="text-base sm:text-lg md:text-xl text-slate-400 max-w-2xl mx-auto font-normal leading-relaxed mb-12">
-          Eliminate commuter uncertainty with live GPS map telemetry, instant ETA calculations, and unified fleet administration for drivers and operators.
+        <p className="text-base sm:text-lg text-slate-600 max-w-2xl mx-auto leading-relaxed mb-10">
+          A clean, fast transit map connecting passengers, drivers, and administrators with live GPS tracking, road-aligned routes, and instant updates.
         </p>
 
         {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center gap-4">
+        <div className="flex flex-col sm:flex-row items-center gap-3.5">
           <button
-            onClick={handleGetStartedClick}
-            className="group flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-indigo-500 via-indigo-600 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold rounded-2xl transition-all duration-300 shadow-xl shadow-indigo-500/25 hover:shadow-indigo-500/40 hover:-translate-y-0.5 cursor-pointer text-sm tracking-wide"
+            onClick={() => navigate('/tracker')}
+            className="group flex items-center gap-2.5 px-7 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-2xl transition-all shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 cursor-pointer text-sm"
           >
-            <span>Launch Workspaces</span>
-            <ChevronRight className="w-4 h-4 stroke-[3] transform group-hover:translate-x-1 transition-transform" />
+            <span>Open Live Map</span>
+            <ChevronRight className="w-4 h-4 stroke-[2.75] group-hover:translate-x-0.5 transition-transform" />
           </button>
           
-          <a
-            href="#about"
-            className="px-8 py-4 bg-slate-900/60 hover:bg-slate-800/80 border border-slate-800 text-slate-300 hover:text-white font-semibold rounded-2xl transition-all duration-200 backdrop-blur-md text-sm cursor-pointer"
+          <button
+            onClick={handleGetStartedClick}
+            className="px-7 py-3.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-800 font-semibold rounded-2xl transition-all shadow-sm text-sm cursor-pointer"
           >
-            Learn How It Works
-          </a>
+            Choose Portal
+          </button>
         </div>
 
         {/* Metrics Grid */}
-        <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl">
+        <div className="mt-14 grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-4xl">
           {stats.map((s, idx) => {
             const Icon = s.icon;
             return (
-              <div key={idx} className="p-4 rounded-2xl bg-slate-900/40 border border-slate-800/80 backdrop-blur-md flex flex-col items-center text-center group hover:border-indigo-500/40 transition-colors">
-                <Icon className="w-5 h-5 text-cyan-400 mb-2 group-hover:scale-110 transition-transform" />
-                <span className="text-xl md:text-2xl font-black text-white">{s.value}</span>
-                <span className="text-[11px] text-slate-500 font-medium mt-0.5">{s.label}</span>
+              <div key={idx} className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-sm flex flex-col items-center text-center hover:shadow-md transition-shadow">
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-2.5 ${s.color}`}>
+                  <Icon className="w-4.5 h-4.5" />
+                </div>
+                <span className="text-xl md:text-2xl font-extrabold text-slate-900">{s.value}</span>
+                <span className="text-xs text-slate-500 font-medium mt-0.5">{s.label}</span>
               </div>
             );
           })}
         </div>
 
-        {/* Interactive Telemetry Showcase Graphic */}
-        <div className="mt-16 w-full max-w-5xl rounded-3xl border border-indigo-500/20 bg-slate-950/60 p-4 shadow-2xl relative overflow-hidden backdrop-blur-xl">
-          <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent"></div>
-          
-          <div className="rounded-2xl bg-gradient-to-b from-slate-900/90 to-slate-950/90 overflow-hidden border border-slate-800/80 aspect-[16/9] md:aspect-[21/9] flex flex-col justify-between p-6 sm:p-10 relative">
+        {/* Clean Telemetry Preview Card */}
+        <div className="mt-14 w-full max-w-5xl rounded-3xl border border-slate-200 bg-white p-3 sm:p-4 shadow-xl shadow-slate-900/5">
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-5 sm:p-8 flex flex-col gap-6">
             
-            {/* Ambient Map Radar Effect */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-500/10 rounded-full blur-[100px] pointer-events-none"></div>
-
-            {/* Mock Telemetry Dashboard Top Bar */}
-            <div className="relative z-10 flex items-center justify-between border-b border-slate-800/80 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex gap-1.5">
-                  <div className="w-3 h-3 rounded-full bg-rose-500/80"></div>
-                  <div className="w-3 h-3 rounded-full bg-amber-500/80"></div>
-                  <div className="w-3 h-3 rounded-full bg-indigo-500/80"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-rose-400"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-400"></div>
                 </div>
-                <span className="text-xs font-mono text-slate-400 pl-2 border-l border-slate-800">
-                  fleet-console-v2.4 // active_node: BUS-102
+                <span className="text-xs font-mono text-slate-500 pl-2 border-l border-slate-300">
+                  live-transit // BUS-101
                 </span>
               </div>
-              <div className="flex items-center gap-2">
-                <Radio className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
-                <span className="text-[10px] font-mono font-bold tracking-wider text-cyan-400 uppercase">SIGNAL: 100% ONLINE</span>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200">
+                <Radio className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
+                <span className="text-[11px] font-bold text-emerald-700">GPS Signal Active</span>
               </div>
             </div>
 
-            {/* Mock Map Route Visualizer */}
-            <div className="relative z-10 my-auto py-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
-              
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-indigo-500/30 flex items-start gap-3 shadow-lg">
-                <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-left">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-start gap-3 shadow-sm">
+                <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 shrink-0">
                   <MapPin className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-semibold text-slate-500 uppercase">Current Station</div>
-                  <div className="text-sm font-bold text-white">Central Transit Terminal</div>
-                  <div className="text-[11px] text-cyan-400 mt-1 font-medium">Departed 2 mins ago</div>
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Origin Stop</div>
+                  <div className="text-sm font-bold text-slate-900 mt-0.5">Ajmer Bus Stand</div>
+                  <div className="text-xs text-emerald-600 font-semibold mt-1">Departed on time</div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-cyan-500/30 flex items-start gap-3 shadow-lg">
-                <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-start gap-3 shadow-sm">
+                <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
                   <Clock className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-semibold text-slate-500 uppercase">Estimated Arrival</div>
-                  <div className="text-sm font-bold text-white">Metro Station Stop #4</div>
-                  <div className="text-[11px] text-indigo-300 mt-1 font-medium">ETA: 4 minutes (On Time)</div>
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Estimated Arrival</div>
+                  <div className="text-sm font-bold text-slate-900 mt-0.5">Shreenagar Rd / Gulab Bari</div>
+                  <div className="text-xs text-blue-600 font-semibold mt-1">ETA: 8 min (8.3 km route)</div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-900/80 border border-indigo-500/30 flex items-start gap-3 shadow-lg">
-                <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-start gap-3 shadow-sm">
+                <div className="p-2.5 rounded-xl bg-slate-100 text-slate-700 shrink-0">
                   <Activity className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-semibold text-slate-500 uppercase">Telemetry Metrics</div>
-                  <div className="text-sm font-bold text-white">Speed: 42 km/h</div>
-                  <div className="text-[11px] text-cyan-400 mt-1 font-medium">GPS Signal: Locked (3D)</div>
+                  <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Telemetry</div>
+                  <div className="text-sm font-bold text-slate-900 mt-0.5">Realtime Sync Enabled</div>
+                  <div className="text-xs text-slate-500 font-medium mt-1">Supabase & Socket.IO</div>
                 </div>
-              </div>
-
-            </div>
-
-            {/* Interactive Interface Preview Footer */}
-            <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pt-4 border-t border-slate-800/80 text-left">
-              <div>
-                <span className="text-[10px] font-extrabold tracking-widest text-cyan-400 uppercase block mb-0.5">
-                  Live System Preview
-                </span>
-                <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
-                  High-Precision Bus Telemetry Engine
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
-                <span className="text-xs text-slate-400 font-mono">Updating location every 300ms...</span>
               </div>
             </div>
 
@@ -224,60 +197,59 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Login Selection Portals */}
+      {/* Portal Selection Section */}
       <section 
         id="login-selection" 
-        className="max-w-7xl mx-auto px-6 py-24 border-t border-slate-900/80 w-full z-10"
+        className="max-w-7xl mx-auto px-6 py-20 border-t border-slate-200/80 w-full z-10"
       >
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/40 border border-indigo-900/50 text-indigo-300 text-xs font-semibold mb-3">
-            <Zap className="w-3.5 h-3.5 text-cyan-400" /> Direct Access Portals
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white">Choose Your Workspace</h2>
-          <p className="text-sm sm:text-base text-slate-400 mt-3 font-normal max-w-xl mx-auto">
-            Select your role to open your dedicated monitoring or operational dashboard.
+        <div className="text-center mb-12">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold mb-3">
+            <Zap className="w-3.5 h-3.5" /> Access Portals
+          </span>
+          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900">Choose Your Workspace</h2>
+          <p className="text-sm sm:text-base text-slate-600 mt-2.5 max-w-xl mx-auto">
+            Select your role to track live buses, broadcast GPS shifts, or manage the fleet.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {loginOptions.map((opt, i) => (
             <div
               key={i}
               onClick={() => navigate(opt.path)}
-              className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-800/90 bg-slate-900/40 hover:bg-slate-900/70 p-8 flex flex-col justify-between transition-all duration-300 hover:-translate-y-2 shadow-xl hover:shadow-2xl hover:shadow-indigo-500/10 backdrop-blur-xl"
+              className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200 bg-white p-7 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 shadow-sm hover:shadow-xl hover:shadow-slate-900/5 hover:border-blue-300"
             >
-              {/* Colored Gradient Accent Line */}
-              <div className={`absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r ${opt.color}`}></div>
+              <div className={`absolute top-0 left-0 w-full h-1 ${opt.accentBar}`}></div>
 
               <div>
-                <div className="flex items-center justify-between mb-6">
-                  <span className="text-4xl p-3 bg-slate-950/80 border border-slate-800 rounded-2xl shadow-inner">
+                <div className="flex items-center justify-between mb-5">
+                  <span className={`text-3xl p-3 rounded-2xl border ${opt.iconBg}`}>
                     {opt.emoji}
                   </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 bg-indigo-950/60 border border-indigo-900/60 px-3 py-1 rounded-full">
+                  <span className={`text-[11px] font-bold px-3 py-1 rounded-full border ${opt.badgeClass}`}>
                     {opt.badge}
                   </span>
                 </div>
 
-                <div className="text-xs font-mono font-semibold text-slate-500 uppercase tracking-widest mb-1">
+                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                   {opt.role}
                 </div>
 
-                <h3 className="text-2xl font-bold text-white group-hover:text-indigo-300 transition-colors mb-3 flex items-center justify-between">
+                <h3 className="text-xl font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors mb-2.5 flex items-center justify-between">
                   <span>{opt.title}</span>
-                  <ArrowUpRight className="w-5 h-5 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-1 group-hover:-translate-y-1 transition-all" />
+                  <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-blue-600 transition-all" />
                 </h3>
 
-                <p className="text-xs sm:text-sm text-slate-400 leading-relaxed font-normal mb-8">
+                <p className="text-sm text-slate-600 leading-relaxed mb-7">
                   {opt.description}
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-slate-800/60 flex items-center justify-between">
-                <span className="text-xs font-bold text-indigo-400 group-hover:text-cyan-300 transition-colors">
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <span className="text-sm font-bold text-blue-600 group-hover:text-blue-700">
                   Open Portal &rarr;
                 </span>
-                <span className="text-[10px] text-slate-500 font-mono">Instant Auth</span>
+                <span className="text-[11px] text-slate-400 font-medium">Instant access</span>
               </div>
             </div>
           ))}
@@ -287,50 +259,50 @@ export default function Landing() {
       {/* About Section */}
       <section 
         id="about" 
-        className="max-w-7xl mx-auto px-6 py-24 border-t border-slate-900/80 w-full z-10"
+        className="max-w-7xl mx-auto px-6 py-20 border-t border-slate-200/80 w-full z-10"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-950/40 border border-indigo-900/50 text-cyan-400 text-xs font-semibold mb-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-4">
               <Compass className="w-3.5 h-3.5" /> Built for Modern Transit
-            </div>
+            </span>
             
-            <h2 className="text-3xl sm:text-4xl font-black text-white mb-6 leading-tight">
-              Empowering Cities with Next-Gen Fleet Intelligence
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-5 leading-tight">
+              Simple, Reliable Fleet Tracking for Everyone
             </h2>
             
-            <p className="text-slate-400 font-normal leading-relaxed mb-6 text-sm sm:text-base">
-              Bus Tracker is an all-in-one real-time transit intelligence system engineered to eliminate wait times and commuter uncertainty. We connect passengers, drivers, and fleet managers into a single synchronized platform.
+            <p className="text-slate-600 leading-relaxed mb-4 text-sm sm:text-base">
+              TrackMyBus eliminates wait-time guesswork by connecting passengers, drivers, and transit administrators in a single real-time platform.
             </p>
             
-            <p className="text-slate-400 font-normal leading-relaxed text-sm sm:text-base">
-              Riders gain complete clarity through live map telemetry and instant arrival estimations, while drivers broadcast coordinates effortlessly and administrators optimize operational performance.
+            <p className="text-slate-600 leading-relaxed text-sm sm:text-base">
+              Commuters get crisp street and satellite maps with road-aligned routes and stops, while drivers share GPS effortlessly and admins keep operations running smoothly.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="p-6 bg-slate-900/40 border border-slate-800/80 rounded-2xl space-y-4 hover:border-indigo-500/30 transition-colors backdrop-blur-md">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                 <Compass className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-white">For Commuters</h4>
-              <p className="text-xs text-slate-400 leading-normal font-normal">Know exact arrival times with live maps and stop schedules.</p>
+              <h4 className="font-bold text-sm text-slate-900">Commuters</h4>
+              <p className="text-xs text-slate-600 leading-relaxed">Live map pins, stop timelines, and instant road routes.</p>
             </div>
 
-            <div className="p-6 bg-slate-900/40 border border-slate-800/80 rounded-2xl space-y-4 hover:border-cyan-500/30 transition-colors backdrop-blur-md">
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
+            <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <Navigation className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-white">For Drivers</h4>
-              <p className="text-xs text-slate-400 leading-normal font-normal">Initiate route shifts and broadcast live GPS coordinates.</p>
+              <h4 className="font-bold text-sm text-slate-900">Drivers</h4>
+              <p className="text-xs text-slate-600 leading-relaxed">One-tap Start / Stop GPS streaming from any device.</p>
             </div>
 
-            <div className="p-6 bg-slate-900/40 border border-slate-800/80 rounded-2xl space-y-4 hover:border-indigo-500/30 transition-colors backdrop-blur-md">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-300">
+            <div className="p-5 bg-white border border-slate-200 rounded-2xl space-y-3 shadow-sm">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
                 <Shield className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-white">For Admins</h4>
-              <p className="text-xs text-slate-400 leading-normal font-normal">Manage fleet registration, route stops, and system audit logs.</p>
+              <h4 className="font-bold text-sm text-slate-900">Admins</h4>
+              <p className="text-xs text-slate-600 leading-relaxed">Manage drivers, fleet status, routes, and feedback.</p>
             </div>
           </div>
         </div>
@@ -339,31 +311,21 @@ export default function Landing() {
       {/* Footer Section */}
       <footer 
         id="contact" 
-        className="w-full max-w-7xl mx-auto px-6 py-10 border-t border-slate-900/80 text-xs text-slate-500 font-normal z-10 flex flex-col md:flex-row items-center justify-between gap-6"
+        className="w-full max-w-7xl mx-auto px-6 py-8 border-t border-slate-200 text-xs text-slate-500 z-10 flex flex-col md:flex-row items-center justify-between gap-4"
       >
-        <div className="flex flex-col items-center md:items-start gap-1">
-          <div className="text-slate-400 font-semibold">&copy; {new Date().getFullYear()} Bus Tracker Telemetry. All rights reserved.</div>
-          <div className="text-[11px] text-slate-500">Engineered for real-time city transit optimization</div>
+        <div className="flex flex-col items-center md:items-start gap-0.5">
+          <div className="text-slate-700 font-semibold">&copy; {new Date().getFullYear()} TrackMyBus. All rights reserved.</div>
+          <div className="text-[11px] text-slate-500">Smart real-time city transit tracking platform</div>
         </div>
 
-        {/* Social Icons */}
-        <div className="flex gap-3">
-          <button className="p-2.5 bg-slate-900/60 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 rounded-xl text-slate-400 hover:text-indigo-400 transition-all cursor-pointer">
-            <Twitter className="w-4 h-4" />
-          </button>
-          <button className="p-2.5 bg-slate-900/60 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 rounded-xl text-slate-400 hover:text-white transition-all cursor-pointer">
-            <Github className="w-4 h-4" />
-          </button>
-          <button className="p-2.5 bg-slate-900/60 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 rounded-xl text-slate-400 hover:text-cyan-400 transition-all cursor-pointer">
-            <Linkedin className="w-4 h-4" />
-          </button>
-          <button className="p-2.5 bg-slate-900/60 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/40 rounded-xl text-slate-400 hover:text-indigo-300 transition-all cursor-pointer">
-            <Slack className="w-4 h-4" />
-          </button>
+        <div className="flex gap-2">
+          {[Twitter, Github, Linkedin, Slack].map((Icon, i) => (
+            <button key={i} className="p-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-slate-500 hover:text-blue-600 transition-colors cursor-pointer">
+              <Icon className="w-4 h-4" />
+            </button>
+          ))}
         </div>
       </footer>
     </div>
   );
 }
-
-

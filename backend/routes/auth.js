@@ -4,11 +4,19 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { getDb } = require('../db');
 
+const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'trackmybus_secret_key_12345';
 
 const otpStore = new Map();
+
+function hashOtp(email, code, expiresAt) {
+  return crypto
+    .createHmac('sha256', JWT_SECRET)
+    .update(`${email}:${code}:${expiresAt}`)
+    .digest('hex');
+}
 
 async function getTransporter() {
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
@@ -69,6 +77,18 @@ router.post('/send-otp', async (req, res) => {
 
   otpStore.set(normalizedEmail, { code, expiresAt });
 
+  // Stateless signed token so OTP verification also works across serverless instances (e.g. Vercel)
+  const otpToken = jwt.sign(
+    {
+      type: 'email_otp',
+      email: normalizedEmail,
+      expiresAt,
+      codeHash: hashOtp(normalizedEmail, code, expiresAt)
+    },
+    JWT_SECRET,
+    { expiresIn: '5m' }
+  );
+
   console.log('\n========================================================');
   console.log(` 📧 REAL GMAIL OTP SENT TO DRIVER: ${normalizedEmail}`);
   console.log(` 🔑 6-DIGIT VERIFICATION CODE: [ ${code} ]`);
@@ -103,7 +123,8 @@ router.post('/send-otp', async (req, res) => {
     res.json({
       success: true,
       message: `Verification OTP code sent to ${normalizedEmail}`,
-      previewUrl: previewUrl || null
+      previewUrl: previewUrl || null,
+      otpToken
     });
   } catch (err) {
     console.error('Error sending OTP email:', err);
@@ -113,13 +134,42 @@ router.post('/send-otp', async (req, res) => {
 
 // POST /verify-otp - Validate entered OTP code
 router.post('/verify-otp', (req, res) => {
-  const { email, otp } = req.body;
+  const { email, otp, otpToken } = req.body;
 
   if (!email || !otp) {
     return res.status(400).json({ error: 'Email and OTP code are required.' });
   }
 
   const normalizedEmail = email.trim().toLowerCase();
+  const submittedOtp = otp.toString().trim();
+
+  // Prefer stateless signed token verification (works across Vercel serverless cold starts)
+  if (otpToken) {
+    try {
+      const payload = jwt.verify(otpToken, JWT_SECRET);
+      if (payload.type !== 'email_otp' || payload.email !== normalizedEmail) {
+        return res.status(400).json({ error: 'OTP token does not match this email address.' });
+      }
+      if (Date.now() > payload.expiresAt) {
+        otpStore.delete(normalizedEmail);
+        return res.status(400).json({ error: 'OTP code has expired. Please request a new code.' });
+      }
+      const expectedBuf = Buffer.from(payload.codeHash, 'hex');
+      const actualBuf = Buffer.from(hashOtp(normalizedEmail, submittedOtp, payload.expiresAt), 'hex');
+      if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+        return res.status(400).json({ error: 'Invalid OTP code. Please check and try again.' });
+      }
+      otpStore.delete(normalizedEmail);
+      return res.json({ success: true, message: 'Email address verified successfully.' });
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        otpStore.delete(normalizedEmail);
+        return res.status(400).json({ error: 'OTP code has expired. Please request a new code.' });
+      }
+      return res.status(400).json({ error: 'Invalid OTP session. Please request a new code.' });
+    }
+  }
+
   const record = otpStore.get(normalizedEmail);
 
   if (!record) {
@@ -131,7 +181,7 @@ router.post('/verify-otp', (req, res) => {
     return res.status(400).json({ error: 'OTP code has expired. Please request a new code.' });
   }
 
-  if (record.code !== otp.trim()) {
+  if (record.code !== submittedOtp) {
     return res.status(400).json({ error: 'Invalid OTP code. Please check and try again.' });
   }
 

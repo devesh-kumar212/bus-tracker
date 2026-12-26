@@ -3,22 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { getAuthUser } from '../services/api';
 import { getDriverDetails, setDriverTrackingState, saveBusLocationToSupabase, logoutUser } from '../services/authService';
-import { Bus, MapPin, Play, Square, LogOut, CheckCircle2, AlertCircle, Radio, User, Mail, Compass, Navigation, Clock, ShieldCheck } from 'lucide-react';
+import { Bus, MapPin, Play, Square, LogOut, CheckCircle2, AlertCircle, Radio, User, Mail, Compass, Clock, ShieldCheck } from 'lucide-react';
 
 export default function DriverPortal() {
   const navigate = useNavigate();
-  const [user, setUser] = useState(getAuthUser());
+  const [user] = useState(getAuthUser());
   const [driverInfo, setDriverInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isTracking, setIsTracking] = useState(false);
   const [actionNotice, setActionNotice] = useState(null);
 
-  // Live GPS telemetry state
   const [gpsTelemetry, setGpsTelemetry] = useState(null);
   const watchIdRef = useRef(null);
   const lastDbUpdateRef = useRef(0);
 
-  // 1. Session restoration & Access control checks
   useEffect(() => {
     async function loadAndVerifyDriver() {
       setLoading(true);
@@ -39,7 +37,6 @@ export default function DriverPortal() {
         if (details) {
           setDriverInfo(details);
 
-          // Access control status checks
           if (details.approvalStatus === 'pending') {
             navigate('/driver/pending');
             return;
@@ -60,7 +57,6 @@ export default function DriverPortal() {
 
     loadAndVerifyDriver();
 
-    // Cleanup geolocation watcher on component unmount
     return () => {
       if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
@@ -69,33 +65,19 @@ export default function DriverPortal() {
     };
   }, [user]);
 
-  // 2. Real GPS WatchPosition Callbacks
   const handleGpsSuccess = async (position) => {
     const { latitude, longitude, accuracy } = position.coords;
     const timeString = new Date(position.timestamp || Date.now()).toLocaleTimeString();
 
-    setGpsTelemetry({
-      latitude,
-      longitude,
-      accuracy,
-      timestamp: timeString
-    });
-
+    setGpsTelemetry({ latitude, longitude, accuracy, timestamp: timeString });
     setActionNotice({ type: 'success', text: 'Live tracking is active' });
 
-    // Throttle database upsert to once every 3 seconds to avoid API overload
     const now = Date.now();
     if (now - lastDbUpdateRef.current >= 3000) {
       lastDbUpdateRef.current = now;
       const driverId = driverInfo?.user_id || driverInfo?.id || user?.id || user?.uid;
       if (driverId) {
-        await saveBusLocationToSupabase({
-          driverId,
-          userId: driverId,
-          latitude,
-          longitude,
-          accuracy
-        });
+        await saveBusLocationToSupabase({ driverId, userId: driverId, latitude, longitude, accuracy });
       }
     }
   };
@@ -116,7 +98,6 @@ export default function DriverPortal() {
         message = error.message || message;
     }
 
-    // Stop tracking state on permission denial or position error
     if (error.code === error.PERMISSION_DENIED) {
       if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(watchIdRef.current);
@@ -128,10 +109,8 @@ export default function DriverPortal() {
     setActionNotice({ type: 'error', text: message });
   };
 
-  // 3. Control Handlers
   const handleStartTracking = async () => {
-    if (isTracking) return; // Prevent duplicate start actions
-
+    if (isTracking) return;
     if (!navigator.geolocation) {
       setActionNotice({ type: 'error', text: 'Geolocation is not supported by your browser.' });
       return;
@@ -141,21 +120,12 @@ export default function DriverPortal() {
     setActionNotice({ type: 'info', text: 'Requesting device GPS location permission...' });
 
     try {
-      // Set tracking state to active in database & state
       await setDriverTrackingState({ user, isTracking: true });
       setIsTracking(true);
-
-      // Start continuous watchPosition
-      const options = {
-        enableHighAccuracy: true,
-        maximumAge: 2000,
-        timeout: 10000
-      };
-
       watchIdRef.current = navigator.geolocation.watchPosition(
         handleGpsSuccess,
         handleGpsError,
-        options
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
       );
     } catch (err) {
       setActionNotice({ type: 'error', text: 'Failed to start tracking: ' + err.message });
@@ -166,18 +136,15 @@ export default function DriverPortal() {
   };
 
   const handleStopTracking = async () => {
-    if (!isTracking) return; // Prevent stopping when already stopped
-
+    if (!isTracking) return;
     setLoading(true);
 
-    // 1. Clear active watchPosition
     if (watchIdRef.current !== null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
 
     try {
-      // 2. Set tracking state to inactive
       await setDriverTrackingState({ user, isTracking: false });
       setIsTracking(false);
       setGpsTelemetry(null);
@@ -200,9 +167,9 @@ export default function DriverPortal() {
 
   if (loading && !driverInfo) {
     return (
-      <div className="min-h-screen bg-[#080c14] text-zinc-100 flex items-center justify-center font-sans">
-        <div className="flex items-center gap-3 text-emerald-400 font-bold text-sm">
-          <div className="w-5 h-5 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center font-sans">
+        <div className="flex items-center gap-3 text-blue-600 font-bold text-sm">
+          <div className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
           <span>Loading Driver Console...</span>
         </div>
       </div>
@@ -210,205 +177,189 @@ export default function DriverPortal() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-zinc-100 flex flex-col justify-between overflow-x-hidden font-sans relative">
-      {/* Dynamic background glow */}
-      <div className={`absolute top-[15%] left-[10%] w-[45%] h-[45%] ${isTracking ? 'bg-emerald-500/10' : 'bg-rose-500/10'} rounded-full blur-[160px] pointer-events-none transition-all duration-700`}></div>
-      <div className="absolute bottom-[20%] right-[10%] w-[40%] h-[40%] bg-cyan-500/10 rounded-full blur-[160px] pointer-events-none"></div>
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between overflow-x-hidden font-sans relative">
+      <div className="absolute inset-0 bg-grid-pattern opacity-40 pointer-events-none"></div>
 
       <Navbar />
 
-      <main className="flex-grow flex items-center justify-center px-6 pt-36 pb-20 z-10 w-full">
+      <main className="flex-grow flex items-center justify-center px-4 sm:px-6 pt-28 pb-16 z-10 w-full">
         <div className="w-full max-w-xl relative">
+          <div className="bg-white border border-slate-200 rounded-3xl shadow-xl shadow-slate-900/5 overflow-hidden p-7 sm:p-8 relative">
 
-          {/* Accent glow wrap */}
-          <div className={`absolute inset-0 bg-gradient-to-r ${isTracking ? 'from-emerald-500 to-teal-500' : 'from-zinc-700 to-zinc-800'} rounded-3xl blur-2xl opacity-20 pointer-events-none transition-all duration-500`}></div>
+            <div className={`absolute top-0 left-0 w-full h-1.5 ${isTracking ? 'bg-emerald-500' : 'bg-rose-500'} transition-all duration-300`}></div>
 
-          <div className="relative bg-zinc-900/70 backdrop-blur-xl border border-zinc-800/80 rounded-3xl shadow-2xl overflow-hidden p-8">
-
-            {/* Header accent line */}
-            <div className={`absolute top-0 left-0 w-full h-[4px] ${isTracking ? 'bg-emerald-500 shadow-[0_0_12px_#10b981]' : 'bg-rose-600'} transition-all duration-500`}></div>
-
-            {/* Top Title & Status Badge */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-6 border-b border-zinc-800/80">
+            {/* Header & Status */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 pb-6 border-b border-slate-100">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400 uppercase tracking-widest mb-1">
-                  <Radio className="w-3.5 h-3.5 animate-pulse text-emerald-400" />
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 uppercase tracking-wider mb-1">
+                  <Radio className="w-3.5 h-3.5" />
                   <span>Driver Console</span>
                 </div>
-                <h1 className="text-2xl font-black text-white tracking-tight">
+                <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                   Welcome, {driverInfo?.name || user?.name || 'Driver'}
                 </h1>
               </div>
 
-              {/* Status Badge: 🔴 OFFLINE vs 🟢 LIVE */}
-              <div className={`self-start sm:self-center px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center gap-2 border transition-all ${
+              <div className={`self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider flex items-center gap-2 border transition-all ${
                 isTracking 
-                  ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50 shadow-[0_0_18px_rgba(16,185,129,0.25)]'
-                  : 'bg-rose-950/40 text-rose-300 border-rose-800/60'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-rose-50 text-rose-700 border-rose-200'
               }`}>
-                <span className={`w-3 h-3 rounded-full ${isTracking ? 'bg-emerald-400 animate-ping' : 'bg-rose-500'}`}></span>
-                <span>{isTracking ? '🟢 LIVE' : '🔴 OFFLINE'}</span>
+                <span className={`w-2.5 h-2.5 rounded-full ${isTracking ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`}></span>
+                <span>{isTracking ? 'LIVE' : 'OFFLINE'}</span>
               </div>
             </div>
 
-            {/* Feedback Notice Toast */}
             {actionNotice && (
-              <div className={`p-4 rounded-2xl text-xs font-bold mb-6 flex items-center gap-3 border transition-all ${
+              <div className={`p-3.5 rounded-2xl text-xs font-semibold mb-6 flex items-center gap-2.5 border ${
                 actionNotice.type === 'success'
-                  ? 'bg-emerald-950/50 text-emerald-200 border-emerald-800/60'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : actionNotice.type === 'info'
-                  ? 'bg-cyan-950/50 text-cyan-200 border-cyan-800/60'
-                  : 'bg-rose-950/50 text-rose-200 border-rose-800/60'
+                  ? 'bg-blue-50 text-blue-800 border-blue-200'
+                  : 'bg-rose-50 text-rose-800 border-rose-200'
               }`}>
                 {actionNotice.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <AlertCircle className={`w-4 h-4 shrink-0 ${actionNotice.type === 'info' ? 'text-blue-600' : 'text-rose-600'}`} />
                 )}
                 <span>{actionNotice.text}</span>
               </div>
             )}
 
-            {/* Driver Profile Details Card */}
-            <div className="bg-zinc-950/80 rounded-2xl p-6 border border-zinc-800/80 mb-6 space-y-4 shadow-inner">
-              <div className="text-[10px] uppercase font-bold text-zinc-500 tracking-widest mb-1 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Assigned Telemetry Details</span>
+            {/* Driver Details Card */}
+            <div className="bg-slate-50 rounded-2xl p-5 border border-slate-200 mb-6 space-y-3">
+              <div className="text-[11px] uppercase font-bold text-slate-500 tracking-wider flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Assigned Shift Details</span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850">
-                  <User className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <div>
-                    <div className="text-[10px] text-zinc-500">Driver Name</div>
-                    <div className="text-xs font-bold text-white">{driverInfo?.name || '-'}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <User className="w-4 h-4" />
                   </div>
-                </div>
-
-                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850 min-w-0">
-                  <Mail className="w-4 h-4 text-teal-400 shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[10px] text-zinc-500">Driver Email</div>
-                    <div className="text-xs font-bold text-white truncate">{driverInfo?.email || user?.email || '-'}</div>
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Driver</div>
+                    <div className="text-xs font-bold text-slate-900 truncate">{driverInfo?.name || '-'}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850">
-                  <Bus className="w-4 h-4 text-cyan-400 shrink-0" />
-                  <div>
-                    <div className="text-[10px] text-zinc-500">Assigned Bus Number</div>
-                    <div className="text-xs font-bold text-white font-mono">{driverInfo?.busNumber || driverInfo?.bus_number || '-'}</div>
+                <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                    <Mail className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Email</div>
+                    <div className="text-xs font-bold text-slate-900 truncate">{driverInfo?.email || user?.email || '-'}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-xl border border-zinc-850">
-                  <MapPin className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <Bus className="w-4 h-4" />
+                  </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500">Assigned Route</div>
-                    <div className="text-xs font-bold text-white">{driverInfo?.route || '-'}</div>
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Bus Number</div>
+                    <div className="text-xs font-bold text-slate-900 font-mono">{driverInfo?.busNumber || driverInfo?.bus_number || '-'}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 p-3 bg-white rounded-xl border border-slate-200 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase">Route</div>
+                    <div className="text-xs font-bold text-slate-900 truncate">{driverInfo?.route || '-'}</div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Real-time GPS Telemetry Display Card (When Active) */}
+            {/* Live GPS Telemetry */}
             {isTracking && (
-              <div className="bg-emerald-950/30 border border-emerald-500/30 rounded-2xl p-5 mb-8 space-y-3 animate-fadeIn">
-                <div className="text-[10px] uppercase font-bold text-emerald-400 tracking-widest flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-emerald-400 animate-spin" />
-                  <span>Real Device GPS Telemetry</span>
+              <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-5 mb-6 space-y-3">
+                <div className="text-[11px] uppercase font-bold text-emerald-700 tracking-wider flex items-center gap-2">
+                  <Compass className="w-4 h-4 animate-spin" />
+                  <span>Live Device GPS Telemetry</span>
                 </div>
 
                 {gpsTelemetry ? (
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="bg-zinc-950/70 p-3 rounded-xl border border-emerald-900/50">
-                      <div className="text-[10px] text-zinc-400">Latitude</div>
-                      <div className="font-mono font-bold text-emerald-300 text-sm">
-                        {gpsTelemetry.latitude.toFixed(6)}
-                      </div>
+                    <div className="bg-white p-3 rounded-xl border border-emerald-100">
+                      <div className="text-[10px] text-slate-500 font-semibold">Latitude</div>
+                      <div className="font-mono font-bold text-slate-900 text-sm">{gpsTelemetry.latitude.toFixed(6)}</div>
                     </div>
-
-                    <div className="bg-zinc-950/70 p-3 rounded-xl border border-emerald-900/50">
-                      <div className="text-[10px] text-zinc-400">Longitude</div>
-                      <div className="font-mono font-bold text-emerald-300 text-sm">
-                        {gpsTelemetry.longitude.toFixed(6)}
-                      </div>
+                    <div className="bg-white p-3 rounded-xl border border-emerald-100">
+                      <div className="text-[10px] text-slate-500 font-semibold">Longitude</div>
+                      <div className="font-mono font-bold text-slate-900 text-sm">{gpsTelemetry.longitude.toFixed(6)}</div>
                     </div>
-
-                    <div className="bg-zinc-950/70 p-3 rounded-xl border border-emerald-900/50">
-                      <div className="text-[10px] text-zinc-400">GPS Accuracy</div>
-                      <div className="font-mono font-semibold text-zinc-200">
-                        &plusmn; {Math.round(gpsTelemetry.accuracy)} meters
-                      </div>
+                    <div className="bg-white p-3 rounded-xl border border-emerald-100">
+                      <div className="text-[10px] text-slate-500 font-semibold">Accuracy</div>
+                      <div className="font-mono font-semibold text-slate-800">&plusmn; {Math.round(gpsTelemetry.accuracy)} m</div>
                     </div>
-
-                    <div className="bg-zinc-950/70 p-3 rounded-xl border border-emerald-900/50">
-                      <div className="text-[10px] text-zinc-400">Last Update</div>
-                      <div className="font-mono font-semibold text-zinc-200 flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-emerald-400" />
+                    <div className="bg-white p-3 rounded-xl border border-emerald-100">
+                      <div className="text-[10px] text-slate-500 font-semibold">Last Update</div>
+                      <div className="font-mono font-semibold text-slate-800 flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-emerald-600" />
                         <span>{gpsTelemetry.timestamp}</span>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-3 p-3 bg-zinc-950/50 rounded-xl text-xs text-emerald-300">
-                    <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+                  <div className="flex items-center gap-3 p-3 bg-white rounded-xl text-xs font-medium text-emerald-700 border border-emerald-100">
+                    <div className="w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
                     <span>Acquiring GPS coordinates from device hardware...</span>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Action Controls */}
+            {/* Controls */}
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                
-                {/* START TRACKING BUTTON */}
                 <button
                   onClick={handleStartTracking}
                   disabled={isTracking || loading}
-                  className={`py-4 px-6 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
+                  className={`py-3.5 px-6 rounded-2xl text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     isTracking || loading
-                      ? 'bg-zinc-850 text-zinc-600 border border-zinc-800 cursor-not-allowed opacity-50'
-                      : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 border border-emerald-400/40 shadow-emerald-900/30 hover:scale-[1.02]'
+                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20'
                   }`}
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Start Tracking</span>
                 </button>
 
-                {/* STOP TRACKING BUTTON */}
                 <button
                   onClick={handleStopTracking}
                   disabled={!isTracking || loading}
-                  className={`py-4 px-6 rounded-2xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg ${
+                  className={`py-3.5 px-6 rounded-2xl text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer ${
                     !isTracking || loading
-                      ? 'bg-zinc-850 text-zinc-600 border border-zinc-800 cursor-not-allowed opacity-50'
-                      : 'bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 text-white border border-rose-500/40 shadow-rose-900/30 hover:scale-[1.02]'
+                      ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
+                      : 'bg-rose-600 hover:bg-rose-700 text-white shadow-md shadow-rose-600/20'
                   }`}
                 >
                   <Square className="w-4 h-4 fill-current" />
                   <span>Stop Tracking</span>
                 </button>
-
               </div>
 
-              {/* LOGOUT BUTTON */}
               <button
                 onClick={handleLogout}
-                className="w-full py-3.5 px-6 bg-zinc-950/80 hover:bg-rose-950/40 text-zinc-400 hover:text-rose-300 rounded-2xl text-xs font-bold transition-all border border-zinc-800 hover:border-rose-800/60 flex items-center justify-center gap-2 cursor-pointer mt-4"
+                className="w-full py-3 px-6 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 rounded-2xl text-xs font-bold transition-all border border-slate-200 hover:border-rose-200 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Log Out</span>
               </button>
             </div>
-
           </div>
         </div>
       </main>
 
-      <footer className="w-full max-w-7xl mx-auto px-6 py-6 border-t border-zinc-900/80 text-center text-[11px] text-zinc-500 font-normal z-10">
-        Bus Tracker Telemetry Console &middot; Approved Driver Workspace
+      <footer className="w-full max-w-7xl mx-auto px-6 py-5 border-t border-slate-200 text-center text-xs text-slate-500 z-10">
+        TrackMyBus &middot; Approved Driver Workspace
       </footer>
     </div>
   );
